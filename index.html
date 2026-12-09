@@ -146,6 +146,7 @@
   .polist .podel:hover{color:var(--red)}
   .polist .old{color:var(--muted2);font-size:11px}
   .ponet{margin-top:8px;font-size:12px;color:var(--muted2)}
+  .ponet b.g,.paceadj b.g{color:var(--green)}.ponet b.r{color:var(--red)}
   .hud .hnews{color:var(--text)}
   .hud .hnews.warn{color:var(--amber);border-color:var(--amber-soft);background:var(--amber-soft)}
   .hud .hnews.bad{color:var(--red);border-color:var(--red-soft);background:var(--red-soft)}
@@ -1425,6 +1426,7 @@
         </div>
         <div class="paceadj" id="pAdj" hidden></div>
         <div class="consistency" id="pConsist"></div>
+        <div class="paceadj note" id="pFcast" hidden></div>
         <div class="convertbar" id="pConvert"></div>
       </div>
       <div class="bufcard" id="bufCard"></div>
@@ -1617,6 +1619,12 @@
 
     <h2 class="section withbtn">Funded / Payout <button type="button" class="secbtn" id="stageTog">Stage: Eval</button></h2>
     <div class="plan" id="payoutPanel"></div>
+
+    <h2 class="section">Payout Calendar</h2>
+    <div class="plan" id="payCalPanel"></div>
+
+    <h2 class="section">ROI by Account</h2>
+    <div class="plan" id="roiPanel"></div>
 
     <h2 class="section">Planning &amp; Goals</h2>
     <div class="rlab">
@@ -3199,6 +3207,7 @@
       else if(c.addedDays)pa.innerHTML="▼ <b>Behind plan, so "+pl(c.addedDays,"day")+(c.addedDays===1?" was":" were")+" added.</b> "+fmt(remaining)+" left over "+pl(daysLeft,"day")+" is "+fmt(PA.perDay)+"/day — no day has to make more than "+capTxt+" (1.5× the plan average"+(c.consPct>0?", inside consistency":"")+"). More days beats bigger size."+(c.days>=40?" The plan is at its 40-day limit.":"");
       else pa.innerHTML="▼ <b>Behind plan.</b> "+fmt(remaining)+" left now needs "+fmt(PA.perDay)+"/day over "+pl(daysLeft,"day")+" (plan average "+fmt(c.planAvg)+"). Still under the "+capTxt+" safe day — same size; if it climbs past that, the plan adds days for you.";
     }
+    renderForecast();
     var el=document.getElementById("pConsist"),consPct=c.consPct;el.className="consistency";
     var cv=document.getElementById("pConvert");
     if(stageOf()==="funded"){
@@ -3872,6 +3881,139 @@
     X.ready=!X.gates.length&&cyc>0&&X.avail>0;
     return X;
   }
+  // ---- Forecasts (V109): pass date, first payout, payout calendar, ROI ----
+  // the nth trading session (1-based) still ahead for the active account
+  function sessionIso(n){n=Math.max(1,n);return upcomingSessions(n)[n-1];}
+  // the nth weekday session (no market holidays) after a date
+  function sessionAfter(iso,n){var cur=new Date(iso+"T00:00:00"),k=0;while(k<n){cur.setDate(cur.getDate()+1);var w=cur.getDay();if(w!==0&&w!==6&&!holidayOn(isoOf(cur)))k++;}return isoOf(cur);}
+  // sessions from the day after `a` through `b`
+  function sessionsUntil(a,b){var cur=new Date(a+"T00:00:00"),k=0;for(var g=0;g<800;g++){cur.setDate(cur.getDate()+1);var s=isoOf(cur);if(s>b)break;var w=cur.getDay();if(w!==0&&w!==6&&!holidayOn(s))k++;}return k;}
+  // the plan's own average day (base target over the plan days), read off the firm table so overrides don't skew it
+  function planPace(a){var f=FIRMS[a.firm],pl=f&&f.plans[a.plan],sz=pl&&pl.sizes[a.size];return sz?sz.target/(sz.days||10):0;}
+  // the plan's payout rules with the same fallbacks payoutState() uses
+  function poRules(c){var po=c.po||{};return{thresh:po.thresh!=null?po.thresh:Math.round(c.maxloss),cons:po.cons!=null?po.cons:20,minDays:po.minDays!=null?po.minDays:5,
+    buffer:po.buffer||0,cap:po.cap||0,every:po.every||0,share:po.split>0&&po.split<1?po.split:1};}
+  // Funded payout forecast: you're at `cyc` profit over `days` days (best day `best`) and trade `pace` a day from
+  // the session after `fromIso`. → {iso, d (sessions), gross, net, share} for the first date every rule clears.
+  function payoutAhead(R,cyc,days,best,pace,fromIso,windowIso){
+    if(!(pace>0))return null;
+    var d=1;
+    d=Math.max(d,Math.ceil((R.thresh-cyc)/pace),Math.ceil((R.buffer+1-cyc)/pace),R.minDays-days);
+    if(R.cons>0){var b=Math.max(best>0?best:0,pace);d=Math.max(d,Math.ceil((b/(R.cons/100)-cyc)/pace));}
+    var iso=sessionAfter(fromIso,d);
+    if(windowIso&&windowIso>iso){iso=windowIso;d=Math.max(d,sessionsUntil(fromIso,windowIso));}
+    var gross=cyc+d*pace-R.buffer;if(R.cap)gross=Math.min(gross,R.cap);gross=Math.max(0,Math.round(gross));
+    return{iso:iso,d:d,gross:gross,net:Math.round(gross*R.share),share:R.share};
+  }
+  // eval account: when it passes on plan, at your pace, and the first payout after passing on plan
+  function evalForecast(){
+    var c=cfg(),a=activeAcct(),pi=passInfo();if(pi.hit||!a)return{hit:pi.hit};
+    var cs=countedStats(c),out={pi:pi,planIso:pi.iso,left:pi.left};
+    if(cs.days){out.avg=cs.total/cs.days;out.days=cs.days;
+      if(out.avg>0){var minLeft=Math.max(0,(pi.minD||0)-cs.days);out.paceN=Math.max(1,minLeft,Math.ceil(Math.max(0,pi.left)/out.avg));out.paceIso=sessionIso(out.paceN);}}
+    var np=c.nextPlan&&firm().plans[c.nextPlan];
+    if(np){out.next=np;return out;}
+    out.pp=planPace(a);
+    if(pi.iso){var R=poRules(c),win=R.every?addDaysIso(pi.iso,R.every+1):null;out.R=R;out.pay=payoutAhead(R,0,0,0,out.pp,pi.iso,win);}
+    return out;
+  }
+  function renderForecast(){
+    var el=document.getElementById("pFcast");if(!el)return;
+    if(stageOf()==="funded"){el.hidden=true;el.innerHTML="";return;}
+    var F=evalForecast();if(F.hit||!F.pi||!F.planIso){el.hidden=true;el.innerHTML="";return;}
+    var h="◷ <b>Forecast.</b> On plan you pass ≈ <b>"+weekdayLbl(F.planIso)+"</b>";
+    if(F.paceIso)h+=" · at your pace ("+fmt(Math.round(F.avg))+"/day over "+pl(F.days,"day")+") ≈ <b>"+weekdayLbl(F.paceIso)+"</b>";
+    else if(F.days&&F.avg<=0)h+=" · your average day is "+fmt(Math.round(F.avg))+", so the plan date is the one to aim for";
+    h+=".";
+    if(F.next)h+=" Then <b>"+esc(F.next.name)+"</b> starts — a new target before any payout.";
+    else if(F.pay){var P=F.pay;
+      h+=" Hit it on plan and keep trading the plan's "+fmt(Math.round(F.pp))+"/day funded → first payout ≈ <b class=\"g\">"+fmt(P.gross)+"</b> on <b>"+weekdayLbl(P.iso)+"</b>"+
+        (P.share<1?" (you get "+fmt(P.net)+", "+Math.round(P.share*100)+"%)":"")+
+        " — "+pl(P.d,"funded day")+(F.R.buffer?", "+fmt(F.R.buffer)+" buffer stays in":"")+(F.R.cap?", "+fmt(F.R.cap)+" max per payout":"")+".";}
+    el.hidden=false;el.innerHTML=h;
+  }
+  // every account's next payout: ready now, or when it clears its rules at its own pace; eval accounts after passing
+  function payCalRows(){
+    var rows=[];
+    state.accounts.forEach(function(a){asAcct(a,function(){
+      var c=cfg(),pp=planPace(a),r={a:a};
+      if(stageOf()==="funded"){
+        var X=payoutState(),R=poRules(c);R.thresh=X.thresh;R.cons=X.cons;R.minDays=X.minDays;R.buffer=X.buffer;
+        r.funded=true;r.cyc=X.cycle;
+        if(X.ready){r.iso=isoDate();r.gross=Math.round(X.avail);r.net=Math.round(X.avail*R.share);r.ready=true;r.share=R.share;}
+        else{var pace=X.days>0&&X.cycle>0?X.cycle/X.days:pp;r.pace=pace;r.own=X.days>0&&X.cycle>0;
+          var todayIdx=upcomingSessions(1)[0],from=addDaysIso(todayIdx,-1);
+          var P=payoutAhead(R,X.cycle,X.days,X.best,pace,from,X.nextWindow&&X.nextWindow>isoDate()?X.nextWindow:null);
+          if(P){r.iso=P.iso;r.gross=P.gross;r.net=P.net;r.share=P.share;r.d=P.d;}r.gates=X.gates;}
+      }else{
+        var F=evalForecast();r.eval=true;
+        if(F.hit){r.passed=true;}
+        else if(F.next){r.next=F.next.name;r.passIso=F.planIso;}
+        else if(F.pay){r.iso=F.pay.iso;r.gross=F.pay.gross;r.net=F.pay.net;r.share=F.pay.share;r.passIso=F.planIso;}
+      }
+      rows.push(r);
+    });});
+    return rows;
+  }
+  function renderPayCal(){
+    var host=document.getElementById("payCalPanel");if(!host)return;
+    var rows=payCalRows();if(!rows.length){host.innerHTML='<div class="rout">No accounts yet.</div>';return;}
+    var dated=rows.filter(function(r){return r.iso;}).sort(function(x,y){return x.iso<y.iso?-1:(x.iso>y.iso?1:0);}),rest=rows.filter(function(r){return !r.iso;});
+    var in30=addDaysIso(isoDate(),30),sum30=0,ready=0;
+    dated.forEach(function(r){if(r.iso<=in30)sum30+=r.net;if(r.ready)ready+=r.net;});
+    var h='<div class="rout" style="padding:2px">When each account can take its next payout and about how much. Funded accounts go by their own pace this cycle (or the plan\'s average day until they have one); eval accounts assume you pass on plan, then trade the plan\'s average day. Dates skip weekends and market holidays. ≈ = estimate.</div>';
+    h+='<div class="polist">'+dated.map(function(r){
+      var tag=r.ready?'<b class="g">ready now</b>':(r.eval?'after passing ≈ '+weekdayLbl(r.passIso):(r.gates&&r.gates.length?esc(r.gates[0]):'')+(r.pace?' · at '+fmt(Math.round(r.pace))+'/day'+(r.own?'':' (plan avg)'):''));
+      return '<div class="atrow"><span class="an">'+(r.ready?'Now':'≈ '+weekdayLbl(r.iso))+'</span><span class="am">'+esc(r.a.name||"Account")+' <span class="old">· '+tag+'</span></span><span class="an" style="color:var(--green)">'+(r.ready?'':'≈ ')+fmt(r.gross)+(r.share<1?'<span class="old"> · you '+fmt(r.net)+'</span>':'')+'</span></div>';}).join("")+'</div>';
+    if(rest.length)h+='<div class="ponet">'+rest.map(function(r){return esc(r.a.name||"Account")+': '+(r.passed?'target cleared — convert it to funded to forecast payouts':(r.next?'passes ≈ '+weekdayLbl(r.passIso)+', then '+esc(r.next):'no forecast yet — log a day'));}).join(' · ')+'</div>';
+    h+='<div class="ponet">'+(ready?'Ready now: <b class="g">'+fmt(ready)+'</b> to you · ':'')+'Next 30 days: ≈ <b class="g">'+fmt(sum30)+'</b> to you across '+pl(dated.filter(function(r){return r.iso<=in30;}).length,"payout")+'.</div>';
+    host.innerHTML=h;
+  }
+  // ---- ROI: what each account cost against what it paid you ----
+  function roiRow(a){
+    var b=billingOf(a.id),spent=b?billSpent(b):null,est=false,pr=priceOf(a.firm,a.plan,a.size);
+    if(spent==null&&pr&&pr.amt!=null){spent=pr.amt*(b&&pr.per==="mo"?billCharges(b):1);est=true;}
+    var ex=state.roiExtra&&state.roiExtra[a.id],other=0,otherEst=false;
+    if(ex!=null)other=+ex||0;
+    else{var f=FIRMS[a.firm],sz=f&&f.plans[a.plan]&&f.plans[a.plan].sizes[a.size];
+      var passed=(state.attempts&&state.attempts[a.id]||[]).some(function(t){return t.result==="passed";});
+      if(pr&&typeof pr.act==="number"&&pr.act>0&&!(sz&&sz.startsFunded)&&(stageOfId(a.id)==="funded"||passed)){other=pr.act;otherEst=true;}}
+    var resets=(state.attempts&&state.attempts[a.id]||[]).filter(function(t){return t.result!=="passed";}).length;
+    var paid=0;payoutsRaw(a.id).forEach(function(p){if(+p.amount>0)paid+=+p.amount;});paid=Math.round(paid*payoutShare(a.id)*100)/100;
+    var cost=(spent||0)+other;
+    return{a:a,spent:spent,est:est,other:other,otherEst:otherEst,custom:ex!=null,resets:resets,paid:paid,cost:cost,net:Math.round((paid-cost)*100)/100,known:spent!=null||ex!=null};
+  }
+  function renderROI(){
+    var host=document.getElementById("roiPanel");if(!host)return;
+    if(!state.accounts.length){host.innerHTML="";return;}
+    var by={},order=[];
+    state.accounts.forEach(function(a){var r=roiRow(a),fk=a.firm;if(!by[fk]){by[fk]=[];order.push(fk);}by[fk].push(r);});
+    var sgn=function(n){return (n>=0?"+":"−")+fmtc(Math.abs(n));},G={cost:0,paid:0};
+    var h='<div class="rout" style="padding:2px">Cost = what you logged in the rebill tracker, or the list price (≈) when you haven\'t, plus activation once funded. Tap <b>Other</b> to enter resets, activation or data fees yourself. Paid = your share of logged payouts.</div>';
+    order.forEach(function(fk){
+      var L=by[fk],c=0,p=0;L.forEach(function(r){c+=r.cost;p+=r.paid;});G.cost+=c;G.paid+=p;var n=Math.round((p-c)*100)/100;
+      h+='<div class="ponet" style="margin-top:12px"><b>'+esc((FIRMS[fk]&&FIRMS[fk].name)||fk)+'</b> · cost '+fmtc(Math.round(c*100)/100)+' · paid '+fmtc(Math.round(p*100)/100)+' · net <b class="'+(n>=0?"g":"r")+'" style="white-space:nowrap">'+sgn(n)+'</b></div>';
+      h+='<div class="polist">'+L.map(function(r){
+        return '<div class="atrow"><span class="am">'+esc(r.a.name||"Account")+' <span class="old">· '+(r.spent!=null?(r.est?'≈ ':'')+fmtc(r.spent):'price not set')+
+          (r.resets?' · '+pl(r.resets,"reset")+(r.custom?'':' not priced'):'')+'</span></span>'+
+          '<button type="button" class="secbtn roiOther" data-id="'+esc(r.a.id)+'" title="Resets, activation, data fees">Other '+(r.other?(r.otherEst?'≈ ':'')+fmtc(r.other):'$0')+'</button>'+
+          '<span class="an" style="color:var(--green);white-space:nowrap"><span class="old">paid </span>'+fmtc(r.paid)+'</span>'+
+          '<span class="an" style="min-width:70px;text-align:right;color:var(--'+(r.net>=0?"green":"red")+')">'+sgn(r.net)+'</span></div>';}).join("")+'</div>';
+    });
+    var gn=Math.round((G.paid-G.cost)*100)/100;
+    h+='<div class="ponet" style="margin-top:12px">All firms: cost '+fmtc(Math.round(G.cost*100)/100)+' · paid <b class="g">'+fmtc(Math.round(G.paid*100)/100)+'</b> · net <b class="'+(gn>=0?"g":"r")+'" style="white-space:nowrap">'+sgn(gn)+'</b>'+(G.cost>0?' · return '+Math.round(G.paid/G.cost*100)+'%':'')+'</div>';
+    host.innerHTML=h;
+  }
+  document.addEventListener("click",async function(e){
+    var b=e.target.closest&&e.target.closest(".roiOther");if(!b)return;
+    var id=b.getAttribute("data-id"),a=acctById(id);if(!a)return;
+    var cur=state.roiExtra&&state.roiExtra[id];
+    var v=await mxPrompt("Other costs for "+(a.name||"this account")+" — resets, activation, data fees ($ total). Leave blank to go back to the automatic activation estimate.",cur!=null?cur:"",{title:"ROI · other costs",okText:"Save",input:{type:"number",inputmode:"decimal",placeholder:"e.g. 149"}});
+    if(v===null)return;
+    if(!state.roiExtra)state.roiExtra={};
+    var n=parseFloat(v);if(isNaN(n)||String(v).trim()==="")delete state.roiExtra[id];else state.roiExtra[id]=Math.max(0,Math.round(n*100)/100);
+    await save();renderAll();
+  });
   // Passed one phase of a multi-phase evaluation (Tradeify FX Classic): archive the run as a passed attempt, start a
   // fresh log, and switch this account to the next phase's plan — its own target, same size and rules.
   async function advancePhase(auto){
@@ -3889,6 +4031,7 @@
     if(auto)mxAlert(c.title+" passed (net "+fmt(total)+" · "+days+" days) — archived under Attempt. This account is now on "+np.name+" with a fresh log.",{title:"★ Phase passed"});
   }
   function renderPayout(){
+    renderPayCal();renderROI();
     var c=cfg(),stage=stageOf(),host=document.getElementById("payoutPanel"),tog=document.getElementById("stageTog");
     renderPaidChip();
     if(stage==="funded"&&c.startsFunded&&!(state.stage&&state.stage[state.activeId])){tog.textContent="Instant funded";tog.disabled=true;}
@@ -5409,7 +5552,7 @@
     if(victim.lead)followersOf(victim).forEach(bakeFollower);
     state.accounts=state.accounts.filter(function(x){return x.id!==del;});
     delete state.logs["acct:"+del];delete state.targets["acct:"+del];delete state.maxloss["acct:"+del];
-    if(state.stops)delete state.stops["acct:"+del];if(state.consPct)delete state.consPct["acct:"+del];if(state.dllAmt)delete state.dllAmt["acct:"+del];
+    if(state.stops)delete state.stops["acct:"+del];if(state.consPct)delete state.consPct["acct:"+del];if(state.dllAmt)delete state.dllAmt["acct:"+del];if(state.roiExtra)delete state.roiExtra[del];
     if(state.follow)delete state.follow["acct:"+del];
     if(state.attempts)delete state.attempts[del];if(state.attemptMeta)delete state.attemptMeta[del];
     if(state.maxTrades)delete state.maxTrades[del];if(state.stage)delete state.stage[del];if(state.payout)delete state.payout[del];
@@ -7724,7 +7867,7 @@
 </script>
 <script>
 // Keep in step with CACHE in service-worker.js, so the version on screen says which build is running.
-var APP_BUILD="v108";
+var APP_BUILD="v109";
 document.querySelectorAll(".appbuild").forEach(function(el){el.textContent=APP_BUILD;});
 document.getElementById("btnUpdate").addEventListener("click",function(){
   var b=this;b.disabled=true;b.textContent="Checking…";
