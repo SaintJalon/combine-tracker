@@ -1363,6 +1363,7 @@
           <button data-firm="lucid">Lucid</button>
           <button data-firm="tradeify">Tradeify</button>
           <button data-firm="tradeifyfx">Tradeify FX</button>
+          <button data-firm="toponefutures">Top One Futures</button>
           <button data-firm="apex">Apex</button>
           <button data-firm="tpt">Take Profit Trader</button>
         </div>
@@ -1450,6 +1451,7 @@
         <div class="item"><div class="k">Starting floor</div><div class="v" id="pFloor">$97,000</div></div>
         <div class="item"><div class="k">Contracts</div><div class="v" id="pContracts">10 minis</div></div>
         <div class="item"><div class="k">Min days</div><div class="v" id="pMin">5</div></div>
+        <div class="item"><div class="k">List price</div><div class="v" id="pPrice">—</div></div>
       </div>
     </div>
 
@@ -1780,6 +1782,12 @@
   // po: the plan's own sim-funded payout rules — minimum gross payout, consistency % (0 = none), minimum days, your
   // share of each payout (split), and a total that sends you live (goLive, counted over every account of this plan).
   function PO_MIAMI(min){return{thresh:min,cons:0,minDays:0,split:0.8,fund:0.1,goLive:12000,goLiveTxt:"go live with a $1,500 static balance"};}
+  // ---- Top One Futures: rules from toponefutures.com and help.toponefutures.com, read Dec 9 2026 ----
+  var T1_COMMON=" Micros count as a tenth of a mini. Profit split 90/10.";
+  var DD_T1_DAILY="<b>Elite Daily V2</b> (evaluation): hit <b>6%</b> with no single day over <b>40%</b> of your total profit (eval only — no consistency once funded). <b>EOD trailing</b> drawdown $1,000 / $2,000 / $3,000 / $4,500; funded it's $1,000 / $2,000 / $2,500 / $3,500 and locks at your start + $100. Daily loss limit $500 / $1,000 / $1,250 / $1,750. Funded: <b>daily payouts</b> (every 24 h), $500 minimum, from profit above a buffer of $1,500 / $2,500 / $3,500 / $4,500, up to $750 / $1,000 / $1,500 / $2,250 per request; 1 trading day minimum; 50% daily progression rule after the first payout; no trading 2 min either side of high-impact news when funded. No activation fee. Up to 5 funded accounts."+T1_COMMON;
+  var DD_T1_ACCESS="<b>Elite Access</b> (evaluation): hit <b>6%</b> — no consistency rule and no daily loss limit in the evaluation, 30 days to pass. <b>EOD trailing</b> drawdown $1,000 / $2,000 / $3,000 / $4,000. After you pass there's an <b>activation fee</b> the same size as the list price. Funded: soft daily loss limit $500 / $1,000 / $1,250 / $1,750; payouts on demand once you've made $2,000 / $2,500 / $3,500 / $5,000 with <b>5 profitable days</b> ($200 / $250 / $300 / $350+ each) and your best day ≤ <b>40%</b> of the cycle; $500 minimum, up to $1,000 / $1,500 / $2,000 / $2,500 per request, from profit above a $1,500 / $2,000 / $3,000 / $4,500 buffer. Resets $35. Live after 3 payouts."+T1_COMMON;
+  var DD_T1_IGNITE="<b>Ignite</b> — no evaluation, this account starts funded. <b>EOD trailing</b> drawdown $1,000 / $2,000 / $4,000 / $6,000; daily loss limit $500 / $1,000 / $2,000 / $3,000. Each payout needs <b>5%</b> profit (the target here) with your best day ≤ <b>15%</b> of it; $250 minimum, up to $500 / $1,000 / $1,500 / $2,000 per request. No minimum days."+T1_COMMON;
+  var DD_T1_INSTANT="<b>Instant Sim Funded 2.0</b> — no evaluation, this account starts funded. <b>EOD trailing</b> drawdown $1,000 / $2,000 / $4,000 / $5,250; daily loss limit $625 / $1,250 / $2,500 / $3,000. Payout targets step down: <b>6%</b> for the first (the target here), 5% for the second, 4% after; best day ≤ <b>20%</b>; up to $1,000 / $2,000 / $2,500 / $3,000 per request."+T1_COMMON;
   // ---- Tradeify FX (forex, MT5): rules from help.tradeifyfx.co, read Nov 14 2026 ----
   var FX_COMMON=" Forex on MT5 at <b>1:100 leverage</b> — size in lots (no fixed lot limit). No time limit, but trade at least once every 30 days. Funded: no opening, closing or changing trades from 5 min before to 5 min after red-folder news on that currency's pairs (evaluations are exempt). Holding overnight and over the weekend is allowed. Breaches are final — no resets. After 5 payouts you can join the Live program (90% split, daily payouts).";
   var DD_FX_DAILY="<b>1-Step Daily</b>: hit <b>10%</b> once. Max loss is <b>4% static</b> — the floor sits at your start minus 4% and <b>never trails</b>, checked on live equity (accounts bought before Nov 10 2026 keep the old 5% trailing). <b>No daily loss limit.</b> <b>50% consistency</b> in the evaluation: no day over half your total profit — a bigger day doesn't fail you, it raises the target until it fits. Funded: no consistency; payouts <b>daily</b>, from profit above a <b>4% buffer</b> that stays in the account, up to <b>3%</b> of the account per request, $100 minimum; after the first, 1% new profit before the next. 80% to you (90% with the add-on). One-time fee: $89 / $149 / $249 / $429 (10K–100K; no 5K)."+FX_COMMON;
@@ -1956,6 +1964,12 @@
       classic2:{name:"Classic · Phase 2",order:["5k","10k","25k","50k","100k"],sizes:{}},
       direct:{name:"Direct (Instant)",order:["5k","10k","25k","50k","100k"],sizes:{}}
     }},
+    toponefutures:{name:"Top One Futures",planOrder:["elitedaily","eliteaccess","ignite","instant"],plans:{
+      elitedaily:{name:"Elite Daily V2",order:["25k","50k","100k","150k"],sizes:{}},
+      eliteaccess:{name:"Elite Access",order:["25k","50k","100k","150k"],sizes:{}},
+      ignite:{name:"Ignite (instant)",order:["25k","50k","100k","150k"],sizes:{}},
+      instant:{name:"Instant Sim Funded",order:["25k","50k","100k","150k"],sizes:{}}
+    }},
     apex:{name:"Apex",planOrder:["eod","intraday"],plans:{
       eod:{name:"EOD",order:["25k","50k","100k","150k"],sizes:{
         "25k":S("Apex","EOD",25000,{target:1500,maxloss:1000,maxlossLabel:"Trailing Threshold",dd:"EOD trailing",ddDesc:DD_APEX_EOD,dll:"$500 soft",contracts:"4 minis / 40 micros",contractsShort:"4-mini",mindays:"no minimum",minShort:"—",locks:false}),
@@ -2008,6 +2022,79 @@
     F.direct.order.forEach(function(k){var z=SZ[k];F.direct.sizes[k]=FX("Direct",z,function(p){return{target:p(6),maxloss:p(6),maxlossLabel:"Trailing Max Loss",dd:"Trailing · closed balance (intraday)",ddDesc:DD_FX_DIRECT,
       cons:"20%",consPct:20,dll:fmt(p(3))+" · mandatory",locks:true,lockOff:0,startsFunded:true,po:po({thresh:100,cons:20,everyTxt:"on demand"})};});});
   })();
+  (function(){
+    var P=FIRMS.toponefutures.plans,SZ=[25000,50000,100000,150000],K=["25k","50k","100k","150k"];
+    var CT=["1 mini / 10 micros","3 minis / 30 micros","5 minis / 50 micros","7 minis / 70 micros"],CS=["1-mini","3-mini","5-mini","7-mini"];
+    function base(i,o){return Object.assign({contracts:CT[i],contractsShort:CS[i],dd:"EOD trailing",locks:false},o);}
+    K.forEach(function(k,i){var z=SZ[i];
+      P.elitedaily.sizes[k]=S("Top One Futures","Elite Daily V2",z,base(i,{target:z*0.06,maxloss:[1000,2000,3000,4500][i],ddDesc:DD_T1_DAILY,cons:"40%",consPct:40,dll:fmt([500,1000,1250,1750][i])+" · mandatory",mindays:"no minimum",minShort:"—",oneTime:true,
+        po:{thresh:[1500,2500,3500,4500][i]+500,buffer:[1500,2500,3500,4500][i],cap:[750,1000,1500,2250][i],cons:0,minDays:1,split:0.9,everyTxt:"daily"}}));
+      P.eliteaccess.sizes[k]=S("Top One Futures","Elite Access",z,base(i,{target:z*0.06,maxloss:[1000,2000,3000,4000][i],ddDesc:DD_T1_ACCESS,mindays:"no minimum",minShort:"—",oneTime:true,
+        po:{thresh:[2000,2500,3500,5000][i],buffer:[1500,2000,3000,4500][i],cap:[1000,1500,2000,2500][i],cons:40,minDays:5,split:0.9,everyTxt:"on demand"}}));
+      P.ignite.sizes[k]=S("Top One Futures","Ignite",z,base(i,{target:z*0.05,maxloss:[1000,2000,4000,6000][i],ddDesc:DD_T1_IGNITE,cons:"15%",consPct:15,dll:fmt([500,1000,2000,3000][i])+" · mandatory",mindays:"no minimum",minShort:"—",oneTime:true,startsFunded:true,
+        po:{thresh:z*0.05,cap:[500,1000,1500,2000][i],cons:15,minDays:0,split:0.9}}));
+      P.instant.sizes[k]=S("Top One Futures","Instant Sim Funded",z,base(i,{target:z*0.06,maxloss:[1000,2000,4000,5250][i],ddDesc:DD_T1_INSTANT,cons:"20%",consPct:20,dll:fmt([625,1250,2500,3000][i])+" · mandatory",mindays:"no minimum",minShort:"—",oneTime:true,startsFunded:true,
+        po:{thresh:z*0.06,threshNext:z*0.05,cap:[1000,2000,2500,3000][i],cons:20,minDays:0,split:0.9}}));
+    });
+  })();
+  // ---- List prices (Dec 9 2026). One row per plan: per = "mo" (monthly) or "once"; p = price per size in the plan's
+  // size order (null = not published / no longer sold); act = activation fee after passing (number, or per size);
+  // src "official" = read on the firm's own site, "approx" = the firm's page didn't load, so recent agreeing
+  // review/deal sites. Firms run discount codes most of the time — this is the undiscounted price.
+  var PRICES={
+    topstep:{
+      combine:{per:"mo",p:[49,99,199],act:149,src:"official",note:"Standard path. No-activation-fee path: $95 / $149 / $229 a month, no $149 fee."},
+      static:{per:"once",p:[75,149],act:0,src:"approx"},
+      freedom:{per:"once",p:[499],act:0,src:"approx"},
+      challenge:{per:"once",p:[99,199,199],act:0,src:"official",note:"Challenges are one-time — no subscription, no rebills."}},
+    mffu:{
+      rapid:{per:"once",p:[145,209,356,463],act:0,src:"approx"},
+      rapideod:{per:"once",p:[145,225],act:0,src:"approx"},
+      pro:{per:"once",p:[265,401,557],act:0,src:"approx"},
+      builder:{per:"once",p:[105,153,null,398],act:0,src:"approx"},
+      studio:{per:"once",p:[125,233,467],act:0,src:"official",note:"Sold as Signature 5K / 10K / 20K."},
+      flex:{per:"once",p:[null,null],note:"Legacy plan — no longer sold."},
+      core:{per:"once",p:[null],note:"Legacy plan — no longer sold."}},
+    lucid:{
+      pro:{per:"once",p:[126,180,272,365],act:0,src:"approx"},
+      flex:{per:"once",p:[76,127,215,323],act:0,src:"approx"},
+      daily:{per:"once",p:[86,null,null,286],act:0,src:"approx"},
+      dailyintra:{per:"once",p:[72,null,null,229],act:0,src:"approx"},
+      direct:{per:"once",p:[329,515,700,836],act:0,src:"approx"},
+      maxx:{per:"once",p:[null,null,null,null],note:"Invite-only — earned, not bought."}},
+    tradeify:{
+      growth:{per:"once",p:[99,145,255,369],act:0,src:"official"},
+      select:{per:"once",p:[109,165,265,369],act:0,src:"official",note:"With the standard 40% consistency; other consistency options cost more."},
+      lightning:{per:"once",p:[345,492,660,796],act:0,src:"official"},
+      miami:{per:"once",p:[141,264,444],act:0,src:"official",note:"With the soft DLL. No DLL: $213 / $399 / $667. Code NOV: $79 / $153 / $263 (soft DLL), $133 / $257 / $439 (no DLL)."}},
+    tradeifyfx:{
+      daily:{per:"once",p:[89,149,249,429],act:0,src:"official"},
+      classic1:{per:"once",p:[55,109,249,419,749],act:0,src:"official"},
+      classic2:{per:"once",p:[null,null,null,null,null],note:"No separate fee — Phase 2 comes with the Classic purchase."},
+      direct:{per:"once",p:[85,119,299,579,999],act:0,src:"official"}},
+    toponefutures:{
+      elitedaily:{per:"once",p:[178,218,398,549],act:0,src:"official"},
+      eliteaccess:{per:"once",p:[139,189,259,359],act:[139,189,259,359],src:"official"},
+      ignite:{per:"once",p:[218,398,563,799],act:0,src:"official"},
+      instant:{per:"once",p:[419,679,821,939],act:0,src:"official"}},
+    apex:{
+      eod:{per:"once",p:[490,590,1190,2190],act:"$109–$159",src:"approx",note:"Apex runs deep discounts most of the time (often up to 90% off)."},
+      intraday:{per:"once",p:[167,249,790,1190],act:"$89–$149",src:"approx",note:"Apex runs deep discounts most of the time (often up to 90% off)."}},
+    tpt:{
+      test:{per:"mo",p:[150,170,245,330,360],act:130,src:"approx",note:"$130 one-time PRO fee after you pass."}}
+  };
+  // the list price of a firm's plan at a size: {amt, per, act, src, note}, or null when the firm has no row for it
+  function priceOf(fk,pk,sk){
+    var row=PRICES[fk]&&PRICES[fk][pk],pl=FIRMS[fk]&&FIRMS[fk].plans[pk];if(!row||!pl)return null;
+    var i=pl.order.indexOf(sk),amt=i>=0?row.p[i]:null,act=Array.isArray(row.act)?row.act[i]:row.act;
+    return{amt:amt!=null?amt:null,per:row.per,act:act,src:row.src||"",note:row.note||""};
+  }
+  function priceTxt(pr){
+    if(!pr||pr.amt==null)return pr&&pr.note?"—":"check firm";
+    var t=(pr.src==="approx"?"≈ ":"")+fmt(pr.amt)+(pr.per==="mo"?"/mo":" one-time");
+    if(pr.act)t+=" + "+(typeof pr.act==="number"?fmt(pr.act):pr.act)+" activation";
+    return t;
+  }
   function firm(){return FIRMS[state.firm]||FIRMS.topstep;}
   function ensurePlan(){var f=firm();if(!f.plans[state.plan])state.plan=f.planOrder[0];}
   function ensureSize(){ensurePlan();var pl=firm().plans[state.plan];if(!pl.sizes[state.size])state.size=pl.order[0];}
@@ -3996,10 +4083,13 @@
     var allNote=T.others?'<div class="note">All accounts: <b>'+fmtc(T.tot)+'</b> spent across '+T.cnt+' tracked account'+(T.cnt===1?"":"s")+'.</div>':"";
     if(!b){
       host.innerHTML='<div class="bh"><h4>↻ Rebill tracker</h4><span class="bbtns"><button type="button" class="secbtn" id="billOn">＋ Rebills monthly</button><button type="button" class="secbtn" id="billOnOnce">＋ One-time purchase</button></span></div>'+
+        (function(){var pr=priceOf(state.firm,state.plan,state.size);return pr&&pr.amt!=null?'<div class="note">List price: <b>'+priceTxt(pr)+'</b>'+(pr.note?' — '+esc(pr.note):'')+'</div>':'';})()+
         '<div class="note">Optional — log the day you bought this account and its price. Pick <b>Rebills monthly</b> to count down to each rebill, or <b>One-time purchase</b> if it never renews'+(cfg().oneTime?' (this plan is often sold that way)':'')+'. You can switch it later.</div>'+allNote;
       return;
     }
     var n=billCharges(b),spent=billSpent(b),head,dates,tail;
+    // no price yet: offer the plan's list price in one tap (you can still type what you actually paid)
+    var lp=priceOf(state.firm,state.plan,state.size),useList=(b.price==null&&lp&&lp.amt!=null)?'<div class="note"><button type="button" class="secbtn" id="billUseList">Use list price '+fmt(lp.amt)+(lp.per==="mo"?"/mo":"")+'</button> or tap Price to enter what you paid (with a discount code it\'s usually less).</div>':"";
     var money='<div class="item"><div class="k">Rebill price</div><div class="v edit" id="billPrice">'+(b.price!=null?fmtc(b.price):"Set")+'</div></div>'+
       '<div class="item"><div class="k">First payment</div><div class="v edit" id="billFirst"'+(b.first==null?' style="color:var(--muted2)"':'')+'>'+(b.first!=null?fmtc(b.first):"Same")+'</div></div>'+
       '<div class="item"><div class="k">Total spent</div><div class="v">'+(spent!=null?fmtc(spent):"—")+'</div></div>'+
@@ -4013,7 +4103,7 @@
       host.innerHTML='<div class="bh"><h4>↻ Rebill tracker</h4>'+head+'</div>'+
         '<div class="grid"><div class="item"><div class="k">Purchased</div><div class="v edit" id="billBought">'+weekdayLbl(b.bought)+'</div></div>'+
         '<div class="item"><div class="k">Billing</div><div class="v">One-time</div></div>'+money+'</div>'+
-        '<div class="pomsg">■ One-time purchase — no rebill, so no countdown or rebill warnings for this account (switch to <b>Rebills</b> if it renews). '+pl(days1,"trading day")+' since you bought it.</div>'+allNote;
+        '<div class="pomsg">■ One-time purchase — no rebill, so no countdown or rebill warnings for this account (switch to <b>Rebills</b> if it renews). '+pl(days1,"trading day")+' since you bought it.</div>'+useList+allNote;
       return;
     }
     if(!b.ended){
@@ -4040,7 +4130,7 @@
         '<div class="item"><div class="k">Purchased</div><div class="v edit" id="billBought">'+weekdayLbl(b.bought)+'</div></div>'+
         '<div class="item"><div class="k">Rebills every</div><div class="v edit" id="billCycle">'+(b.cycle||30)+' days</div></div>'+
         dates+money+
-      '</div>'+tail+allNote;
+      '</div>'+tail+useList+allNote;
   }
   // ---- planning & goals (#21-24) ----
   function planningOf(){if(!state.planning)state.planning={};if(!state.planning[state.activeId])state.planning[state.activeId]={};return state.planning[state.activeId];}
@@ -5019,6 +5109,9 @@
     document.getElementById("pCons").textContent=c.cons;
     document.getElementById("pDLL").textContent=c.dll;
     document.getElementById("pContracts").textContent=c.contracts;
+    (function(){var pr=priceOf(state.firm,state.plan,state.size),el=document.getElementById("pPrice");if(!el)return;
+      el.textContent=priceTxt(pr);
+      el.title=pr?((pr.src==="official"?"From the firm's own site":pr.src==="approx"?"Approximate — from recent review/deal sites; the firm's page didn't load":"")+(pr.note?(pr.src?". ":"")+pr.note:"")+" · list price as of Dec 9 2026; discount codes usually lower it."):"No price on file — check the firm's site.";})();
     document.getElementById("pMin").textContent=c.minShort;
     var floor=c.size-ML;
     var Bf=bufferInfo();
@@ -5965,6 +6058,7 @@
       b.ended=t;save().then(rerenderBilling);return;
     }
     if(e.target.closest("#billResume")){delete b.ended;save().then(rerenderBilling);return;}
+    if(e.target.closest("#billUseList")){var lp=priceOf(state.firm,state.plan,state.size);if(lp&&lp.amt!=null){b.price=lp.amt;save().then(function(){rerenderBilling();renderAll();});}return;}
     var seg=e.target.closest("[data-bill]");
     if(seg){var once=seg.getAttribute("data-bill")==="once";if(!!b.oneTime===once)return;
       if(once){b.oneTime=true;delete b.ended;}else delete b.oneTime;
@@ -7630,7 +7724,7 @@
 </script>
 <script>
 // Keep in step with CACHE in service-worker.js, so the version on screen says which build is running.
-var APP_BUILD="v107";
+var APP_BUILD="v108";
 document.querySelectorAll(".appbuild").forEach(function(el){el.textContent=APP_BUILD;});
 document.getElementById("btnUpdate").addEventListener("click",function(){
   var b=this;b.disabled=true;b.textContent="Checking…";
