@@ -1770,6 +1770,13 @@
   var TS_LABS25="<b>Static</b> Maximum Loss Limit (Topstep Labs 25K): the floor sits at $24,000 and never moves — no trailing, no ratchet. Keep the balance above it at all times and that's the whole drawdown rule. The $500 daily loss limit is mandatory on this Combine. One-time $75 (Labs Drop #001), $4,000 payout cap.";
   var TS_FREEDOM="<b>End-of-day</b> trailing (Topstep Labs 250K Freedom): the $10,000 Maximum Loss Limit trails your highest end-of-day balance and is watched in real time. The <b>$5,000 daily loss limit is mandatory</b>. 55% consistency target. One-time $499 with a 90-day expiration (Labs Drop #002), $25,000 payout cap; the Express Funded stage switches to a $1,000 <b>static</b> Max Loss.";
   var TS_CHALLENGE="<b>Topstep Labs Challenge</b> — two rounds: hit the target, then <b>do it again</b>, and the cash reward is yours (the Challenge then ends). Each round has a <b>static</b> Max Loss Limit that never moves, no daily loss limit, no consistency target and no minimum days. The target here is one round: when round 1 is done, start round 2 fresh with Path → <b>＋ New attempt</b>. One-time fee, no rebill.";
+  var TS_BEST="<b>Best Trading Combine®</b> (Topstep Labs Drop #014, Dec 2026): one-time fee, no subscription. The Max Loss Limit is <b>static</b> — the floor never moves, not even after payouts. <b>No consistency rule, no daily loss limit, no minimum trading days.</b> Hit the target once to pass; free activation. Express Funded: same static Max Loss and contract limit, no profit buffer, no winning-day rule — request a payout <b>any time you have $125+ in profit</b>, no per-payout cap, <b>80/20</b> split on every payout, up to <b>$50,000 total</b> per account (it closes at the cap). No resets, 90-day lifespan, closes after 30 days without a trade, max 3 per size per trader.";
+  var TS_LABS100="<b>Static</b> Maximum Loss Limit (Topstep Labs 100K, Drop #012): the floor sits at $96,000 and never moves. The $2,000 daily loss limit is mandatory; 55% consistency target. One-time $199, no rebills or resets. Express Funded: Standard or Consistency (40%) path, $10,000 payout cap, and the Max Loss Limit goes to $0 after your first payout.";
+  var TS_LABS150="<b>Static</b> Maximum Loss Limit (Topstep Labs 150K, Drop #013): the floor sits at $144,000 and never moves. The $3,000 daily loss limit is mandatory; 55% consistency target. One-time $279, no rebills or resets. Express Funded: Standard or Consistency (40%) path, $12,000 payout cap, and the Max Loss Limit goes to $0 after your first payout.";
+  var TS_DPP="Topstep Labs <b>Daily Payouts+</b> 50K: $1,000 mandatory daily loss limit, 55% consistency target in the Combine, free activation (ID check). Express Funded: no consistency, 90/10 split, two payout paths — <b>Daily</b> (once you clear a $2,000 profit buffer, take $250–$1,500 a day; the $2,000 stays in and the Max Loss Limit goes to $0) or <b>5 Winning Days</b> of $150+ (up to 50% of the balance).";
+  var TS_DPP_EOD="<b>End-of-day</b> trailing $2,000 Max Loss Limit (Drop #010, $119 one-time). "+TS_DPP+" 5-winning-day payouts up to $4,000.";
+  var TS_DPP_STATIC="<b>Static</b> $2,000 Max Loss Limit — the floor never moves (Drop #011, $149 one-time). "+TS_DPP+" 5-winning-day payouts up to $8,000.";
+  var TS_500K="<b>$500K Trading Combine</b> (limited release, Dec 2026): $1,499 one-time, no rebills or resets. <b>Static</b> $20,000 Max Loss Limit, <b>$10,000 daily loss limit (mandatory)</b>, 55% consistency target, up to 25 minis. 1 per trader per month; 90-day lifespan. Express Funded: payouts after 5 winning days of $2,000+, up to $50,000 per payout (50% of balance), $150,000 total, 90/10 split; the Max Loss Limit goes to $0 after the first payout. No path to a live account.";
   var TS_LABS50="<b>Static</b> Maximum Loss Limit (Topstep Labs 50K): the floor sits at $48,000 and never moves — every dollar of profit is extra room. The $1,000 daily loss limit is mandatory on this Combine. One-time $149 (Labs Drop #006), $8,000 payout cap.";
   var DD_MFFU_STUDIO="<b>Static</b> Max Loss Limit (Studio #003 5K, #001 10K, #002 20K): the floor never moves — no trailing and no end-of-day reset, in the evaluation or sim funded. Micros only. No daily loss limit, no consistency rule and no minimum days.";
   var DD_MFFU_RAPID="<b>End-of-day</b> trailing in the evaluation: the Max Loss only moves at the session close, up to each new closing high, so intraday dips don't move it (touching it intraday still breaches). A <b>50% consistency rule</b> applies in the eval only. Once funded, Rapid switches to <b>intraday</b> trailing — the floor follows your equity high in real time, open profits included — and locks at <b>starting balance + $100</b>. No daily loss limit.";
@@ -1831,8 +1838,8 @@
   }
 
   // per-trade risk/stop (your personal rules, scaled by account size)
-  var RS={5000:{risk:15,stop:30},10000:{risk:30,stop:60},20000:{risk:60,stop:120},25000:{risk:75,stop:150},50000:{risk:100,stop:200},75000:{risk:150,stop:300},100000:{risk:200,stop:400},150000:{risk:300,stop:600},250000:{risk:500,stop:1000}};
-  var SZLABEL={5000:"5K",10000:"10K",20000:"20K",25000:"25K",50000:"50K",75000:"75K",100000:"100K",150000:"150K",250000:"250K"};
+  var RS={500000:{risk:1000,stop:2000},5000:{risk:15,stop:30},10000:{risk:30,stop:60},20000:{risk:60,stop:120},25000:{risk:75,stop:150},50000:{risk:100,stop:200},75000:{risk:150,stop:300},100000:{risk:200,stop:400},150000:{risk:300,stop:600},250000:{risk:500,stop:1000}};
+  var SZLABEL={500000:"500K",5000:"5K",10000:"10K",20000:"20K",25000:"25K",50000:"50K",75000:"75K",100000:"100K",150000:"150K",250000:"250K"};
   function S(firmName,planName,size,o){
     return Object.assign({
       title:firmName+" — "+planName+" "+SZLABEL[size],
@@ -1848,13 +1855,26 @@
   // lockOff: the trailing floor locks at starting balance + lockOff (0 = locks at the starting balance).
   // oneTime: the firm usually sells it as a one-time purchase — the rebill tracker suggests No rebill, never sets it.
   var FIRMS={
-    topstep:{name:"TopStep",planOrder:["combine","static","freedom","challenge"],plans:{
+    topstep:{name:"TopStep",planOrder:["combine","best","static","dailyplus","freedom","limited500","challenge"],plans:{
+      best:{name:"Best Trading Combine",order:["5k","10k","20k","25k","50k"],sizes:{}},
+      dailyplus:{name:"Daily Payouts+",order:["50k-eod","50k-static"],sizes:{
+        "50k-eod":S("TopStep","Daily Payouts+",50000,{title:"TopStep — Daily Payouts+ 50K · EOD (Labs #010)",sizeLbl:"50K EOD · #010",target:3000,maxloss:2000,maxlossLabel:"Trailing Max Loss",dd:"EOD trailing",ddDesc:TS_DPP_EOD,cons:"55%",consPct:55,consRaises:true,dll:"$1,000 · mandatory",contracts:"5 minis / 50 micros",contractsShort:"5-mini",mindays:"min 2 to pass",minShort:"2",oneTime:true,
+          po:{thresh:2250,buffer:2000,cap:1500,cons:0,minDays:0,split:0.9,everyTxt:"daily"}}),
+        "50k-static":S("TopStep","Daily Payouts+",50000,{title:"TopStep — Daily Payouts+ 50K · Static (Labs #011)",sizeLbl:"50K Static · #011",target:4000,maxloss:2000,maxlossLabel:"Max Loss Limit",dd:"Static (fixed floor)",ddDesc:TS_DPP_STATIC,cons:"55%",consPct:55,consRaises:true,dll:"$1,000 · mandatory",contracts:"5 minis / 50 micros",contractsShort:"5-mini",mindays:"min 2 to pass",minShort:"2",locks:false,oneTime:true,mllZeroAfterPayout:true,
+          po:{thresh:2250,buffer:2000,cap:1500,cons:0,minDays:0,split:0.9,everyTxt:"daily"}})
+      }},
+      limited500:{name:"$500K Combine",order:["500k"],sizes:{
+        "500k":S("TopStep","$500K Combine",500000,{title:"TopStep — $500K Trading Combine",target:50000,maxloss:20000,maxlossLabel:"Max Loss Limit",dd:"Static (fixed floor)",ddDesc:TS_500K,cons:"55%",consPct:55,consRaises:true,dll:"$10,000 · mandatory",contracts:"25 minis / 250 micros",contractsShort:"25-mini",mindays:"min 2 to pass",minShort:"2",locks:false,oneTime:true,mllZeroAfterPayout:true,
+          po:{thresh:10000,cap:50000,cons:0,minDays:5,split:0.9,everyTxt:"after 5 winning days of $2,000+"}})
+      }},
       combine:{name:"Combine",order:["50k","100k","150k"],sizes:{
         "50k":S("TopStep","Combine",50000,{target:3000,maxloss:2000,maxlossLabel:"Trailing Max Loss",dd:"EOD trailing",ddDesc:TS_DD,cons:"55%",consPct:55,consRaises:true,dll:"Optional $1,000",contracts:"5 minis / 50 micros",contractsShort:"5-mini",mindays:"min 2 to pass",minShort:"2"}),
         "100k":S("TopStep","Combine",100000,{target:6000,maxloss:3000,maxlossLabel:"Trailing Max Loss",dd:"EOD trailing",ddDesc:TS_DD,cons:"55%",consPct:55,consRaises:true,dll:"Optional $2,000",contracts:"10 minis / 100 micros",contractsShort:"10-mini",mindays:"min 2 to pass",minShort:"2"}),
         "150k":S("TopStep","Combine",150000,{target:9000,maxloss:4500,maxlossLabel:"Trailing Max Loss",dd:"EOD trailing",ddDesc:TS_DD,cons:"55%",consPct:55,consRaises:true,dll:"Optional $3,000",contracts:"15 minis / 150 micros",contractsShort:"15-mini",mindays:"min 2 to pass",minShort:"2"})
       }},
-      static:{name:"Static",order:["25k","50k"],sizes:{
+      static:{name:"Static",order:["25k","50k","100k","150k"],sizes:{
+        "100k":S("TopStep","Static",100000,{target:8000,maxloss:4000,maxlossLabel:"Max Loss Limit",dd:"Static (fixed floor)",ddDesc:TS_LABS100,cons:"55%",consPct:55,consRaises:true,dll:"$2,000 · mandatory",contracts:"10 minis / 100 micros",contractsShort:"10-mini",mindays:"min 2 to pass",minShort:"2",locks:false,oneTime:true,mllZeroAfterPayout:true}),
+        "150k":S("TopStep","Static",150000,{target:12000,maxloss:6000,maxlossLabel:"Max Loss Limit",dd:"Static (fixed floor)",ddDesc:TS_LABS150,cons:"55%",consPct:55,consRaises:true,dll:"$3,000 · mandatory",contracts:"15 minis / 150 micros",contractsShort:"15-mini",mindays:"min 2 to pass",minShort:"2",locks:false,oneTime:true,mllZeroAfterPayout:true}),
         "25k":S("TopStep","Static",25000,{target:2000,maxloss:1000,maxlossLabel:"Max Loss Limit",dd:"Static (fixed floor)",ddDesc:TS_LABS25,cons:"55%",consPct:55,consRaises:true,dll:"$500 · mandatory",contracts:"2 minis / 20 micros",contractsShort:"2-mini",mindays:"min 2 to pass",minShort:"2",locks:false,oneTime:true,mllZeroAfterPayout:true}),
         "50k":S("TopStep","Static",50000,{target:4000,maxloss:2000,maxlossLabel:"Max Loss Limit",dd:"Static (fixed floor)",ddDesc:TS_LABS50,cons:"55%",consPct:55,consRaises:true,dll:"$1,000 · mandatory",contracts:"4 minis / 40 micros",contractsShort:"4-mini",mindays:"min 2 to pass",minShort:"2",locks:false,oneTime:true,mllZeroAfterPayout:true})
       }},
@@ -2052,7 +2072,10 @@
   var PRICES={
     topstep:{
       combine:{per:"mo",p:[49,99,199],act:149,src:"official",note:"Standard path. No-activation-fee path: $95 / $149 / $229 a month, no $149 fee."},
-      static:{per:"once",p:[75,149],act:0,src:"approx"},
+      best:{per:"once",p:[79,159,267,399,799],act:0,src:"official",note:"Labs Drop #014 — one-time, no subscription, no resets. Max 3 per size per trader."},
+      static:{per:"once",p:[75,149,199,279],act:0,src:"official",note:"Topstep Labs drops #001, #006, #012, #013."},
+      dailyplus:{per:"once",p:[119,149],act:0,src:"official",note:"Labs drops #010 (EOD) and #011 (Static). Max 5 per trader across both."},
+      limited500:{per:"once",p:[1499],act:0,src:"official",note:"Limited release — 1 per trader per month."},
       freedom:{per:"once",p:[499],act:0,src:"approx"},
       challenge:{per:"once",p:[99,199,199],act:0,src:"official",note:"Challenges are one-time — no subscription, no rebills."}},
     mffu:{
@@ -2103,6 +2126,15 @@
     if(pr.act)t+=" + "+(typeof pr.act==="number"?fmt(pr.act):pr.act)+" activation";
     return t;
   }
+  // Topstep Best Trading Combine (Labs #014): same rules at every size, only the numbers change
+  (function(){
+    var P=FIRMS.topstep.plans.best,Z={"5k":5000,"10k":10000,"20k":20000,"25k":25000,"50k":50000},
+      T={"5k":[600,300,2],"10k":[1200,600,3],"20k":[2000,1000,4],"25k":[3000,1500,4],"50k":[6000,3000,5]};
+    P.order.forEach(function(k){var t=T[k];
+      P.sizes[k]=S("TopStep","Best Trading Combine",Z[k],{target:t[0],maxloss:t[1],maxlossLabel:"Max Loss Limit",dd:"Static (fixed floor)",ddDesc:TS_BEST,
+        contracts:t[2]+" minis / "+(t[2]*10)+" micros",contractsShort:t[2]+"-mini",mindays:"no minimum",minShort:"—",locks:false,oneTime:true,
+        po:{thresh:125,cons:0,minDays:0,split:0.8,everyTxt:"any time you have $125+"}});});
+  })();
   function firm(){return FIRMS[state.firm]||FIRMS.topstep;}
   function ensurePlan(){var f=firm();if(!f.plans[state.plan])state.plan=f.planOrder[0];}
   function ensureSize(){ensurePlan();var pl=firm().plans[state.plan];if(!pl.sizes[state.size])state.size=pl.order[0];}
@@ -7867,7 +7899,7 @@
 </script>
 <script>
 // Keep in step with CACHE in service-worker.js, so the version on screen says which build is running.
-var APP_BUILD="v109";
+var APP_BUILD="v110";
 document.querySelectorAll(".appbuild").forEach(function(el){el.textContent=APP_BUILD;});
 document.getElementById("btnUpdate").addEventListener("click",function(){
   var b=this;b.disabled=true;b.textContent="Checking…";
