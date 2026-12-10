@@ -5462,7 +5462,10 @@
     (function(){var pr=priceOf(state.firm,state.plan,state.size),el=document.getElementById("pPrice");if(!el)return;
       el.textContent=priceTxt(pr);
       el.title=pr?((pr.src==="official"?"From the firm's own site":pr.src==="approx"?"Approximate — from recent review/deal sites; the firm's page didn't load":"")+(pr.note?(pr.src?". ":"")+pr.note:"")+" · list price as of Dec 9 2026; discount codes usually lower it."):"No price on file — check the firm's site.";})();
-    document.getElementById("pMin").textContent=c.minShort;
+    // v116: on an XFA the minimum that matters is the payout one (days since the last payout), not the Combine's
+    (function(){var pm=document.getElementById("pMin"),pk=pm.previousElementSibling;
+      if(c.xfa){var XM=payoutState();pk.textContent="Min payout days";pm.textContent=XM.minDays+(XM.minDays>0?" since last payout":"");}
+      else{pk.textContent="Min days";pm.textContent=c.minShort;}})();
     var floor=c.size-ML;
     var Bf=bufferInfo();
     var xT=document.getElementById("kTarget"),xL=xT.previousElementSibling;
@@ -8093,7 +8096,7 @@
 </script>
 <script>
 // Keep in step with CACHE in service-worker.js, so the version on screen says which build is running.
-var APP_BUILD="v115";
+var APP_BUILD="v116";
 document.querySelectorAll(".appbuild").forEach(function(el){el.textContent=APP_BUILD;});
 document.getElementById("btnUpdate").addEventListener("click",function(){
   var b=this;b.disabled=true;b.textContent="Checking…";
