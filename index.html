@@ -640,6 +640,9 @@
   .calcell.plan{border-style:dashed}
   .calcell.passday{border-color:var(--accent);border-style:solid;background:linear-gradient(180deg,var(--accent-soft),var(--card))}
   .calcell.passday .cplan{color:var(--accent)}
+  .calcell.payday{border-color:var(--amber);border-style:solid;box-shadow:inset 0 0 0 1px var(--amber),0 0 12px var(--amber-soft)}
+  .calcell.payday.payfut{border-style:dashed;box-shadow:0 0 12px var(--amber-soft)}
+  .calcell .cpay{display:block;font-size:9px;font-weight:800;letter-spacing:.06em;color:var(--amber);margin-top:3px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .calcell.hol{cursor:default;opacity:.55}
   .calcell .chol{display:block;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted2);margin-top:14px}
   .day .proj{color:var(--muted2);font-weight:500;font-size:10px;font-style:italic}
@@ -1173,7 +1176,7 @@
     .srow{gap:10px;padding:12px 13px}
     .calcell{min-height:54px;padding:5px 6px}
     .calcell .cv{font-size:13px;margin-top:8px;letter-spacing:-.4px}
-    .calcell .cv.cvx{font-size:11.5px;letter-spacing:-.6px;white-space:nowrap}.calcell .csp{font-size:8.5px}.calcell .csl{display:none}
+    .calcell .cv.cvx{font-size:11.5px;letter-spacing:-.6px;white-space:nowrap}.calcell .csp{font-size:8.5px}.calcell .csl,.calcell .cpl{display:none}.calcell .cpay{font-size:10px}
     .calcell .cadd{margin-top:10px}
     .calcell .cplan{margin-top:6px;font-size:8.5px}.calcell .cpt{font-size:9.5px}
     .calcell .chol{margin-top:10px;font-size:8.5px}
@@ -2448,6 +2451,10 @@
       up.slice(pi.open.length,pi.sessions).forEach(function(iso){extraOn[iso]=1;}); // sessions past the plan
     }
     // v118: an XFA's day targets toward the payout goal, on the same dates as its day cards
+    // v123: payouts on the calendar — the days you were paid, and the day the plan reaches the next one
+    var PD={},PDoff=[],mPre=y+"-"+String(m+1).padStart(2,"0")+"-";
+    payoutsRaw(state.activeId).forEach(function(p){if(!p||!p.date||!(+p.amount>0))return;PD[p.date]=(PD[p.date]||0)+(+p.amount);});
+    Object.keys(PD).sort().forEach(function(pd){if(pd.indexOf(mPre)!==0)return;var pw=new Date(pd+"T00:00:00").getDay();if(pw===0||pw===6||holidayOn(pd))PDoff.push("$ paid "+fmtc(PD[pd])+" "+weekdayLbl(pd));});
     var XPS=c.xfa?payoutState():null,XC=c.xfa?xfaDayPlan(XPS,c,log,projectedDates()):null,xfaOn={},XSc={};
     if(c.xfa){var xrun2=0;for(var xd2=1;xd2<=c.days;xd2++){if(!(xd2 in log))continue;var xdt2=j[xd2]&&j[xd2].date;if(XPS.last&&!(xdt2&&xdt2>XPS.last))continue;xrun2+=log[xd2];XSc[xd2]=xrun2;}}
     if(XC){var pjx=projectedDates();Object.keys(XC.day).forEach(function(dd){if(pjx[dd])xfaOn[pjx[dd]]=+dd;});}
@@ -2491,6 +2498,8 @@
             cls.push("open");if(iso<=todayIso)cls.push("canlog");openCount++;
             content='<span class="cn">'+cur.getDate()+'</span><span class="cadd">+ log</span>';
           }
+          if(PD[iso]){cls.push("payday");content+='<span class="cpay" title="Payout logged"><span class="cpl">$ paid </span>'+fmtc(PD[iso])+'</span>';}
+          else if(xfaOn[iso]&&XC.day[xfaOn[iso]].last){cls.push("payday","payfut");content+='<span class="cpay" title="Where the plan reaches your payout">$ payout</span>';}
           if(rbSet[iso]){cls.push("rebill");content+='<span class="crb">↻ rebill</span>';}
           else if(rw0&&iso===rw0.last&&val==null){cls.push("lastday");content+='<span class="crisk">last day before rebill</span>';}
           html+='<div class="calcell '+cls.join(" ")+(iso===calSel||iso===calLog?" calpick":"")+'" data-date="'+iso+'"'+(planOn[iso]?' data-plan="'+planOn[iso]+'"':'')+(extraOn[iso]?' data-extra="1"':'')+(xfaOn[iso]?' data-xday="'+xfaOn[iso]+'"':'')+'>'+content+'</div>';
@@ -2517,6 +2526,7 @@
       if(consBound||avgG>0)path='<span class="calpath">'+(consBound?'Fastest clean path':'At '+(avgG>0?'your average green day':'1.5× the plan\'s average day'))+': <b>'+pl(fp.days,"day")+' of +'+fmt(fp.perDay)+'</b>'+(consBound?' (consistency caps a day at '+fmt(X.pct*c.target)+')':'')+' → passes ≈ <b>'+weekdayLbl(fpIso)+'</b>'+(pi.iso&&fpIso>pi.iso?' — later than the plan, which asks more per day':'')+
         (rbDue?(fpIso<rbDue?', before the rebill on '+weekdayLbl(rbDue):' <span class="r">— still after the rebill on '+weekdayLbl(rbDue)+'</span>'):'')+'. Tap a plan day for its numbers.</span>';
     }
+    if(PDoff.length)statusTxt+=' · <span class="a">'+PDoff.join(", ")+' (weekend — not on this grid)</span>';
     if(riskN)statusTxt+=' · <span class="a">▲ '+pl(riskN,"plan day")+' at risk</span>';
     document.getElementById("calSum").innerHTML="<span>Month total <b>"+(fundedCal?fmtc(Math.round(monthTotal*100)/100):fmt(monthTotal))+"</b>"+(fundedCal?"":" / "+fmt(T))+"</span><span>"+statusTxt+"</span>"+path;
     renderCalDet();
@@ -8139,7 +8149,7 @@
 </script>
 <script>
 // Keep in step with CACHE in service-worker.js, so the version on screen says which build is running.
-var APP_BUILD="v122";
+var APP_BUILD="v123";
 document.querySelectorAll(".appbuild").forEach(function(el){el.textContent=APP_BUILD;});
 document.getElementById("btnUpdate").addEventListener("click",function(){
   var b=this;b.disabled=true;b.textContent="Checking…";
