@@ -649,6 +649,8 @@
   .calsum{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:12px;font-size:11.5px;color:var(--muted)}
   .calsum .calpath{flex-basis:100%;color:var(--text)}
   .calcell .cok{color:var(--green);font-weight:800}
+  #calGrid .calcell{min-width:0}
+  .calcell .csp{display:block;font-size:9.5px;font-weight:600;color:var(--muted2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .calcell .cco{display:block;font-size:9px;font-weight:800;letter-spacing:.06em;margin-top:3px}
   .calcell .cco.g{color:var(--green)}.calcell .cco.a{color:var(--amber)}.calcell .cco.r{color:var(--red)}
   .calcell .crisk{display:block;font-size:9px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--amber);margin-top:3px}
@@ -1171,6 +1173,7 @@
     .srow{gap:10px;padding:12px 13px}
     .calcell{min-height:54px;padding:5px 6px}
     .calcell .cv{font-size:13px;margin-top:8px;letter-spacing:-.4px}
+    .calcell .cv.cvx{font-size:11.5px;letter-spacing:-.6px;white-space:nowrap}.calcell .csp{font-size:8.5px}.calcell .csl{display:none}
     .calcell .cadd{margin-top:10px}
     .calcell .cplan{margin-top:6px;font-size:8.5px}.calcell .cpt{font-size:9.5px}
     .calcell .chol{margin-top:10px;font-size:8.5px}
@@ -2445,7 +2448,8 @@
       up.slice(pi.open.length,pi.sessions).forEach(function(iso){extraOn[iso]=1;}); // sessions past the plan
     }
     // v118: an XFA's day targets toward the payout goal, on the same dates as its day cards
-    var XC=c.xfa?xfaDayPlan(payoutState(),c,log,projectedDates()):null,xfaOn={};
+    var XPS=c.xfa?payoutState():null,XC=c.xfa?xfaDayPlan(XPS,c,log,projectedDates()):null,xfaOn={},XSc={};
+    if(c.xfa){var xrun2=0;for(var xd2=1;xd2<=c.days;xd2++){if(!(xd2 in log))continue;var xdt2=j[xd2]&&j[xd2].date;if(XPS.last&&!(xdt2&&xdt2>XPS.last))continue;xrun2+=log[xd2];XSc[xd2]=xrun2;}}
     if(XC){var pjx=projectedDates();Object.keys(XC.day).forEach(function(dd){if(pjx[dd])xfaOn[pjx[dd]]=+dd;});}
     for(var rw=0;rw<rows;rw++){
       for(var wd=0;wd<5;wd++){
@@ -2461,7 +2465,7 @@
             if(val>=tgt)cls.push("win");else if(val>0)cls.push("partial");else cls.push("loss");
             monthTotal+=val;
             var jl=j[dIdx]||{},rv=dayReview(c,val,jl),graded=rv.itemized||rv.leaks.length;
-            content='<span class="cn">'+cur.getDate()+(jl.followed?' <span class="cok" title="Followed the plan">✓</span>':'')+'</span><span class="cv">'+fmt(val)+'</span>'+
+            content='<span class="cn">'+cur.getDate()+(jl.followed?' <span class="cok" title="Followed the plan">✓</span>':'')+'</span>'+(c.xfa?'<span class="cv cvx">'+(val>0?"+":"")+fmtc(Math.round(val*100)/100)+'</span>'+(XSc[dIdx]!=null?'<span class="csp" title="Profit since your last payout">'+fmtc(Math.round(XSc[dIdx]*100)/100)+'<span class="csl"> since payout</span></span>':''):'<span class="cv">'+fmt(val)+'</span>')+
               (graded?'<span class="cco '+(rv.score>=85?"g":(rv.score>=65?"a":"r"))+'" title="Coach Co execution grade">CO '+rv.score+'</span>':'');
           }else if(planOn[iso]){
             // a plan day not traded yet: when it falls if you trade every open session from here
@@ -8135,7 +8139,7 @@
 </script>
 <script>
 // Keep in step with CACHE in service-worker.js, so the version on screen says which build is running.
-var APP_BUILD="v120";
+var APP_BUILD="v121";
 document.querySelectorAll(".appbuild").forEach(function(el){el.textContent=APP_BUILD;});
 document.getElementById("btnUpdate").addEventListener("click",function(){
   var b=this;b.disabled=true;b.textContent="Checking…";
