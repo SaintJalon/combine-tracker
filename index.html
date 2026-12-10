@@ -5495,8 +5495,9 @@
     document.getElementById("kMaxLabel").textContent=c.maxlossLabel;
     document.getElementById("kDays").textContent=c.days;
     var PA=c.pace,need=PA&&PA.status!=="done"?PA.perDay:Math.round(T/c.days);
-    document.getElementById("kAvg").textContent=PA&&PA.status==="done"?"done":fmt(need);
-    document.getElementById("kAvgSub").textContent=!PA?"plan average":(PA.status==="done"?"target banked":"plan avg "+fmt(c.planAvg)+(PA.status==="ahead"?" · ahead":(PA.status==="on"?" · on pace":(c.addedDays?" · +"+c.addedDays+" day"+(c.addedDays===1?"":"s")+" added":" · behind"))));
+    var fDone=stageOf()==="funded"&&PA&&PA.status==="done",fcs=fDone?countedStats(c):null;
+    document.getElementById("kAvg").textContent=fDone?fmt(fcs.days?fcs.total/fcs.days:0):(PA&&PA.status==="done"?"done":fmt(need));
+    document.getElementById("kAvgSub").textContent=fDone?"your avg per day · payout profit is in":!PA?"plan average":(PA.status==="done"?"target banked":"plan avg "+fmt(c.planAvg)+(PA.status==="ahead"?" · ahead":(PA.status==="on"?" · on pace":(c.addedDays?" · +"+c.addedDays+" day"+(c.addedDays===1?"":"s")+" added":" · behind"))));
     document.getElementById("kStop").textContent="-"+fmt(c.stop);
     var wk=c.days/5,wkTxt;
     if(c.days<5)wkTxt=c.days+(c.days===1?" day":" days");
@@ -5525,7 +5526,11 @@
       xT.nextElementSibling.textContent=XN.neg?"profit since "+(XX.last?"last payout":"funded")+" is "+fmtc(Math.round(XX.cycle*100)/100):(XX.cons>0?"so your best day is ≤ "+XX.cons+"% of profit since "+(XX.last?"last payout":"funded"):"profit since "+(XX.last?"last payout":"funded"));
       document.getElementById("kMaxloss").textContent=Bf.zeroed?"$0":"-"+fmt(ML);
       document.getElementById("kMaxsub").textContent=Bf.zeroed?"Express Funded — $0 since your first payout":(Bf.zeroes?"Express Funded — goes to $0 at your first payout":"Express Funded — stays after payouts");
-      document.getElementById("kAvg").textContent="—";document.getElementById("kAvgSub").textContent="no day plan while funded";
+      // v124: always a daily average — what each open day needs for the goal (same as the day cards), else what you've averaged
+      var XA=xfaDayPlan(XX,c,curLog(),projectedDates()),xdn=XX.days+(XX.pending?1:0),xavg=xdn?(XX.cycle+(XX.pending?XX.pending.net:0))/xdn:0;
+      if(XA.per>0){document.getElementById("kAvg").textContent=fmt(XA.per);document.getElementById("kAvgSub").textContent="over "+pl(XA.n,"day")+" to "+XA.label;}
+      else if(XA.left<=0){document.getElementById("kAvg").textContent=fmt(xavg);document.getElementById("kAvgSub").textContent="your avg since payout · "+XA.label+" covered";}
+      else{document.getElementById("kAvg").textContent=fmt(Math.ceil(XA.left));document.getElementById("kAvgSub").textContent="needed — add trading days to spread it";}
       document.getElementById("pFloor").textContent=Bf.zeroed?"$0 (Max Loss $0 after payout)":(fmt(Bf.floor)+(Bf.isStatic?" (fixed)":" → trails up to $0")+(Bf.zeroes?" → $0 after 1st payout":" · stays after payouts"));
     }else{xL.textContent="Target profit";
     document.getElementById("pFloor").textContent=Bf.zeroed?(fmt(c.size)+" (Max Loss $0 after payout)"):(c.dd.toLowerCase().indexOf("static")>=0)?(fmt(floor)+" (fixed)"+(Bf.zeroes?" → "+fmt(c.size)+" after 1st payout":"")):(c.locks?(fmt(floor)+" → locks "+fmt(c.size+(c.lockOff||0))):(fmt(floor)+" → trails"));}
@@ -8149,7 +8154,7 @@
 </script>
 <script>
 // Keep in step with CACHE in service-worker.js, so the version on screen says which build is running.
-var APP_BUILD="v123";
+var APP_BUILD="v124";
 document.querySelectorAll(".appbuild").forEach(function(el){el.textContent=APP_BUILD;});
 document.getElementById("btnUpdate").addEventListener("click",function(){
   var b=this;b.disabled=true;b.textContent="Checking…";
