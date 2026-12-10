@@ -3086,8 +3086,9 @@
       hd2.textContent="Push to Target — Day "+(buildCount+1)+"–"+c.days;
     }else if(c.xfa){
       hd1.style.display="none";w1.style.display="none";hd1.textContent="";
-      var XD=payoutState(),ND=XD.next||xfaNext(XD);
-      hd2.textContent="Since "+(XD.last?"your "+weekdayLbl(XD.last)+" payout":"funded")+" · "+(XD.ready?"payout ready":ND.txt)+(XD.pending?" · "+pendingNote(XD):"");
+      var XD=payoutState(),ND=XD.next||xfaNext(XD),XP=xfaDayPlan(XD,c,log,proj);
+      hd2.textContent="Since "+(XD.last?"your "+weekdayLbl(XD.last)+" payout":"funded")+" · "+(XD.ready?"payout ready":ND.txt)+(XD.pending?" · "+pendingNote(XD):"")+
+        (XP&&XP.per>0?" · "+fmt(XP.per)+"/day over "+pl(XP.n,"day")+" to "+XP.label:(XP&&XP.left<=0?" · "+XP.label+" covered":""));
     }else{
       hd1.style.display="none";w1.style.display="none";
       hd2.textContent="Push to Target — Day 1–"+c.days+" · "+needTxt;
@@ -3159,7 +3160,7 @@
       var netHint=hasTr?("Net = sum of "+trs.length+" trade"+(trs.length>1?"s":"")+" ("+fmt(sumTrades(trs))+")"):(isCopied?"Copied from "+esc(followL.name)+" — save to override":"Net P&L for the day (e.g. 240 or -120)");
       div.innerHTML=
         '<div class="dh"><span>Day '+d+' '+wkLbl+'</span><span>'+check+'</span></div>'+
-        (c.xfa?'':'<div class="tgt">+'+fmt(target)+'</div>'+
+        (c.xfa?(XP&&XP.day[d]?'<div class="tgt">+'+fmt(XP.day[d].t)+'</div><div class="cum">Since payout: '+fmt(XP.day[d].cum)+(XP.day[d].last?' · '+esc(XP.label):'')+'</div>'+(XP.over?'<div class="lockmsg amber">▲ +'+fmt(XP.per)+' is over '+XP.cons+'% of '+fmt(XP.aim)+' — add trading days</div>':''):''):'<div class="tgt">+'+fmt(target)+'</div>'+
         '<div class="cum">Cumulative target: '+fmt(cumv)+'</div>')+
         '<div class="actual">'+actualHtml+'</div>'+
         jbadge+
@@ -3927,6 +3928,21 @@
     var need=xfaNeed(X),m=Math.max(0,Math.round((need-cyc)*100)/100),byCons=X.cons>0&&X.best>0&&X.best/(X.cons/100)>(X.thresh||0);
     if(m<=0)return{neg:false,amt:0,need:need,txt:"Profit is in for the next payout",short:"profit is in"};
     return{neg:false,amt:m,need:need,txt:fmtc(m)+" more "+(byCons?"so your best day is ≤ "+X.cons+"% of profit":"to reach the "+fmtc(X.thresh)+" minimum"),short:fmtc(m)+" more"};
+  }
+  // v117: day targets on an XFA, like an eval's — what's left to your payout goal (or, with no goal, the next payout)
+  // split evenly over the open day cards after your last logged day (up to the goal's date, if it has one).
+  // Today's pending P&L counts here: it's money you made, it just hasn't settled yet.
+  function xfaDayPlan(X,c,log,proj){
+    var G=goalInfo(X),aim=G?G.need:xfaNeed(X),base=X.cycle+(X.pending?X.pending.net:0),lastL=0,open=[],d;
+    for(d in log)if(log.hasOwnProperty(d)&&+d>lastL)lastL=+d;
+    for(d=lastL+1;d<=c.days;d++){if(G&&G.by&&proj[d]&&proj[d]>G.by)break;open.push(d);}
+    var left=Math.round((aim-base)*100)/100,P={aim:aim,left:left,n:open.length,day:{},cons:X.cons,
+      label:G?"your "+fmt(G.amt)+" goal":"the next payout ("+fmtc(aim)+")"};
+    if(!open.length||left<=0){P.per=0;return P;}
+    P.per=Math.ceil(left/open.length);
+    open.forEach(function(dd,i){var last=i===open.length-1;P.day[dd]={t:last?Math.max(0,Math.ceil(left-P.per*i)):P.per,cum:last?aim:base+P.per*(i+1),last:last};});
+    P.over=X.cons>0&&P.per>X.cons/100*aim;
+    return P;
   }
   // Topstep settles a trading day at 5:00 PM CT: until then today's P&L is pending — not in profit since payout or best day
   function ctDateNow(){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch(e){return isoDate();}}
@@ -8096,7 +8112,7 @@
 </script>
 <script>
 // Keep in step with CACHE in service-worker.js, so the version on screen says which build is running.
-var APP_BUILD="v116";
+var APP_BUILD="v117";
 document.querySelectorAll(".appbuild").forEach(function(el){el.textContent=APP_BUILD;});
 document.getElementById("btnUpdate").addEventListener("click",function(){
   var b=this;b.disabled=true;b.textContent="Checking…";
