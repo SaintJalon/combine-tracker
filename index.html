@@ -2300,7 +2300,12 @@
   }
   function setDayNet(d,v){
     var lg=curLog();
-    if(v===null||isNaN(v))delete lg[d];else{lg[d]=v;var jd=dayJ(d);if(!jd.date||jd.date>isoDate()||!isTradingDate(jd.date))jd.date=defaultLogDate(d);}
+    // v125: a future day card keeps the date it shows (≈ Wed 12/16), so you can play out future days and payouts;
+    // other days still get today, or the most recent session you missed
+    if(v===null||isNaN(v))delete lg[d];else{var had=(d in lg),pj=!had?projectedDates()[d]:null,tdy=isoDate();lg[d]=v;var jd=dayJ(d);
+      if(had&&jd.date&&isTradingDate(jd.date)){} // editing a logged day keeps its date, past or future
+      else if(pj&&pj>tdy&&(!jd.date||jd.date>tdy))jd.date=pj;
+      else if(!jd.date||jd.date>tdy||!isTradingDate(jd.date))jd.date=defaultLogDate(d);}
     var fa=activeAcct();
     if(fa&&fa.follow){var rec=followRec(fa);if(v===null||isNaN(v))delete rec.own[d];else{rec.own[d]=v;var cj=curJournal()[d];if(cj&&cj.copied)delete cj.copied;}}
   }
@@ -2679,7 +2684,9 @@
   function dayHasContent(e){return !!(e&&((e.note&&String(e.note).trim())||(Array.isArray(e.trades)&&e.trades.length)||e.followed));}
   function reorderByDate(log,j,keep){
     var asc=function(a,b){return a-b;};
-    var lk=Object.keys(log).map(Number).filter(function(d){return d>=1;}).sort(asc);
+    // v125: a day dated in the future (a what-if) stays on its own slot; the rest pack into the slots around it
+    var tdy=isoDate(),fixed={};Object.keys(log).forEach(function(d){d=+d;if(d>=1&&j[d]&&j[d].date&&j[d].date>tdy)fixed[d]=1;});
+    var lk=Object.keys(log).map(Number).filter(function(d){return d>=1&&!fixed[d];}).sort(asc);
     var pos=[],items=[];
     lk.forEach(function(d,i){if(j[d]&&j[d].date){pos.push(i);items.push(d);}});
     items.sort(function(x,y){var a=j[x].date,b=j[y].date;return a<b?-1:(a>b?1:x-y);});
@@ -2689,9 +2696,11 @@
       if(!dayHasContent(j[d])&&d!==+keep){delete j[d];dropped=true;return;}
       seq.push(d);
     });
-    if(!dropped&&seq.every(function(d,i){return d===i+1;}))return null;
+    var slots=[],sl=0;seq.forEach(function(){do{sl++;}while(fixed[sl]);slots.push(sl);});
+    if(!dropped&&seq.every(function(d,i){return d===slots[i];}))return null;
     var map={},nl={},nj={};
-    seq.forEach(function(d,i){var nd=i+1;map[d]=nd;if(log.hasOwnProperty(d))nl[nd]=log[d];if(j.hasOwnProperty(d))nj[nd]=j[d];});
+    Object.keys(fixed).forEach(function(d){d=+d;map[d]=d;nl[d]=log[d];if(j.hasOwnProperty(d))nj[d]=j[d];});
+    seq.forEach(function(d,i){var nd=slots[i];map[d]=nd;if(log.hasOwnProperty(d))nl[nd]=log[d];if(j.hasOwnProperty(d))nj[nd]=j[d];});
     Object.keys(log).forEach(function(d){if(+d>=1)delete log[d];});Object.keys(j).forEach(function(d){if(+d>=1)delete j[d];});
     Object.assign(log,nl);Object.assign(j,nj);
     return map;
@@ -3130,6 +3139,7 @@
       if(logged){
         if(c.xfa&&val>0){div.classList.add("win");check='<span class="dst win">✓ Green</span>';pc="pnl-win";}
         else if(c.xfa){div.classList.add("loss");check='<span class="dst loss">✕ Red</span>';pc="pnl-loss";}
+        var jfd=curJournal()[d];if(jfd&&jfd.date&&jfd.date>isoDate())check+=' <span class="old" title="Dated in the future — a what-if until that day comes. Clear it to remove.">· what-if</span>';
         if(c.xfa){if(XD&&XD.pending){var jx=curJournal()[d];if(jx&&jx.date===XD.pending.date)check+=' <span class="old" title="Topstep settles the day at 5:00 PM CT">· pending</span>';}}
         else if(val>=target){div.classList.add("win");check='<span class="dst win">✓ Hit</span>';pc="pnl-win";}
         else if(val>0){div.classList.add("partial");check='<span class="dst partial">~ Partial</span>';pc="pnl-amber";}
@@ -3958,9 +3968,8 @@
   // split evenly over the open day cards after your last logged day (up to the goal's date, if it has one).
   // Today's pending P&L counts here: it's money you made, it just hasn't settled yet.
   function xfaDayPlan(X,c,log,proj){
-    var G=goalInfo(X),aim=G?G.need:xfaNeed(X),base=X.cycle+(X.pending?X.pending.net:0),lastL=0,open=[],d;
-    for(d in log)if(log.hasOwnProperty(d)&&+d>lastL)lastL=+d;
-    for(d=lastL+1;d<=c.days;d++){if(G&&G.by&&proj[d]&&proj[d]>G.by)break;open.push(d);}
+    var G=goalInfo(X),aim=G?G.need:xfaNeed(X),base=X.cycle+(X.pending?X.pending.net:0),open=[],d;
+    for(d=1;d<=c.days;d++){if((d in log)||!proj[d])continue;if(G&&G.by&&proj[d]>G.by)continue;open.push(d);}
     var left=Math.round((aim-base)*100)/100,P={aim:aim,left:left,n:open.length,day:{},cons:X.cons,
       label:G?"your "+fmt(G.amt)+" goal":"the next payout ("+fmtc(aim)+")"};
     if(!open.length||left<=0){P.per=0;return P;}
@@ -8154,7 +8163,7 @@
 </script>
 <script>
 // Keep in step with CACHE in service-worker.js, so the version on screen says which build is running.
-var APP_BUILD="v124";
+var APP_BUILD="v125";
 document.querySelectorAll(".appbuild").forEach(function(el){el.textContent=APP_BUILD;});
 document.getElementById("btnUpdate").addEventListener("click",function(){
   var b=this;b.disabled=true;b.textContent="Checking…";
