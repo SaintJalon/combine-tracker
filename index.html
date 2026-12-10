@@ -2443,6 +2443,9 @@
       pi.open.forEach(function(d,i){planOn[up[i]]=d;});
       up.slice(pi.open.length,pi.sessions).forEach(function(iso){extraOn[iso]=1;}); // sessions past the plan
     }
+    // v118: an XFA's day targets toward the payout goal, on the same dates as its day cards
+    var XC=c.xfa?xfaDayPlan(payoutState(),c,log,projectedDates()):null,xfaOn={};
+    if(XC){var pjx=projectedDates();Object.keys(XC.day).forEach(function(dd){if(pjx[dd])xfaOn[pjx[dd]]=+dd;});}
     for(var rw=0;rw<rows;rw++){
       for(var wd=0;wd<5;wd++){
         var inMonth=cur.getMonth()===m;
@@ -2453,7 +2456,7 @@
           var cls=[],content;
           if(iso===todayIso)cls.push("istoday");
           if(val!=null){
-            var tgt=(dIdx>=1&&dIdx<=c.days)?P.live[dIdx-1]:0;
+            var tgt=c.xfa?0.01:((dIdx>=1&&dIdx<=c.days)?P.live[dIdx-1]:0); // XFA: green or red, no eval target
             if(val>=tgt)cls.push("win");else if(val>0)cls.push("partial");else cls.push("loss");
             monthTotal+=val;
             var jl=j[dIdx]||{},rv=dayReview(c,val,jl),graded=rv.itemized||rv.leaks.length;
@@ -2466,6 +2469,9 @@
             var why=P.live[pdn-1]>consDay?"too big":(iso===X.iso&&X.plan.limitBy==="buffer"?"thin buffer":(rbDue&&iso>=rbDue?"after rebill":""));
             if(why){cls.push("risk");riskN++;}
             content='<span class="cn">'+cur.getDate()+'</span><span class="cplan">Day '+pdn+(isPass?' · pass':'')+'</span><span class="cpt">'+(P.live[pdn-1]>0?'+'+fmt(P.live[pdn-1]):'just trade')+'</span>'+(why?'<span class="crisk">▲ '+why+'</span>':'');
+          }else if(xfaOn[iso]){
+            var xd=xfaOn[iso],xt=XC.day[xd];cls.push("open","plan");if(xt.last)cls.push("passday");if(XC.over){cls.push("risk");riskN++;}openCount++;
+            content='<span class="cn">'+cur.getDate()+'</span><span class="cplan">Day '+xd+(xt.last?' · goal':'')+'</span><span class="cpt">+'+fmt(xt.t)+'</span>'+(XC.over?'<span class="crisk">▲ over '+XC.cons+'%</span>':'');
           }else if(extraOn[iso]){
             // past the plan's days: what it takes at the plan's pace, or to reach the minimum days
             var isPass2=iso===pi.iso;cls.push("open","plan","extra");if(isPass2)cls.push("passday");if(rbDue&&iso>=rbDue)cls.push("late");openCount++;
@@ -2482,7 +2488,7 @@
           }
           if(rbSet[iso]){cls.push("rebill");content+='<span class="crb">↻ rebill</span>';}
           else if(rw0&&iso===rw0.last&&val==null){cls.push("lastday");content+='<span class="crisk">last day before rebill</span>';}
-          html+='<div class="calcell '+cls.join(" ")+(iso===calSel||iso===calLog?" calpick":"")+'" data-date="'+iso+'"'+(planOn[iso]?' data-plan="'+planOn[iso]+'"':'')+(extraOn[iso]?' data-extra="1"':'')+'>'+content+'</div>';
+          html+='<div class="calcell '+cls.join(" ")+(iso===calSel||iso===calLog?" calpick":"")+'" data-date="'+iso+'"'+(planOn[iso]?' data-plan="'+planOn[iso]+'"':'')+(extraOn[iso]?' data-extra="1"':'')+(xfaOn[iso]?' data-xday="'+xfaOn[iso]+'"':'')+'>'+content+'</div>';
         }
         cur.setDate(cur.getDate()+1);
       }
@@ -2493,6 +2499,8 @@
     // logged days dated on a weekend / market holiday can't show on this weekday grid — name them
     var offDays=[];for(var od=1;od<=c.days;od++){if((od in log)&&j[od]&&j[od].date){var odt=new Date(j[od].date+"T00:00:00"),ow=odt.getDay();if(ow===0||ow===6||holidayOn(j[od].date))offDays.push("Day "+od+" ("+weekdayLbl(j[od].date)+")");}}
     if(offDays.length)statusTxt+=' · <span class="a">'+offDays.join(", ")+' '+(offDays.length===1?"is":"are")+' dated on a non-trading day — open '+(offDays.length===1?"it":"them")+' and fix the date</span>';
+    if(XC&&XC.per>0){var lastX=projectedDates()[Math.max.apply(null,Object.keys(XC.day).map(Number))];statusTxt+=" · <b>+"+fmt(XC.per)+"/day</b> reaches "+esc(XC.label)+(lastX?" ≈ <b>"+weekdayLbl(lastX)+"</b>":"");}
+    else if(XC&&XC.left<=0)statusTxt+=" · "+esc(XC.label)+" covered";
     if(!pi.hit&&pi.iso)statusTxt+=" · on plan, passes ≈ <b>"+weekdayLbl(pi.iso)+"</b>"+(pi.extra&&!pi.minHeld?" ("+pl(pi.extra,"day")+" past the plan)":"")+(pi.minHeld?" (min "+pi.minD+" days)":"")+(rvp&&rvp.late?' <span class="r">— after the rebill</span>':'');
     // the fastest path that keeps consistency clean, at a day size you've actually shown you can make
     var path="";
@@ -5782,6 +5790,7 @@
     if(e.target.closest("#calToday")){if(!state.calMonth)state.calMonth={};state.calMonth[modeKey()]=monthKeyNow();save().then(renderCalendar);return;}
     var cell=e.target.closest(".calcell");if(!cell||cell.classList.contains("blank")||cell.classList.contains("hol"))return;
     var iso=cell.dataset.date;if(!iso)return;
+    if(cell.dataset.xday&&iso>isoDate()){calSel=null;calLog=null;renderCalendar();focusDay(+cell.dataset.xday);return;} // XFA target day: open its day card
     // a future day shows its plan numbers; close any open day so typing can't land in the wrong one
     if((cell.dataset.plan||cell.dataset.extra)&&iso>isoDate()){calLog=null;calSel=calSel===iso?null:iso;if(openDay!=null){openDay=null;renderDays();}renderCalendar();return;}
     // today and past days open the log box under the calendar, even when the plan has today as its next day
@@ -8112,7 +8121,7 @@
 </script>
 <script>
 // Keep in step with CACHE in service-worker.js, so the version on screen says which build is running.
-var APP_BUILD="v117";
+var APP_BUILD="v118";
 document.querySelectorAll(".appbuild").forEach(function(el){el.textContent=APP_BUILD;});
 document.getElementById("btnUpdate").addEventListener("click",function(){
   var b=this;b.disabled=true;b.textContent="Checking…";
