@@ -3269,7 +3269,7 @@
     document.getElementById("pTotal").textContent=fmtc(Math.round(cyc*100)/100);
     document.getElementById("pPct").textContent=N.neg?"below $0":Math.round(pct)+"% to next payout";
     document.getElementById("pFill").style.width=pct+"%";
-    meta.innerHTML='<div><b>'+esc(N.txt)+'</b>'+(X.pending?' · '+pendingNote(X):'')+'</div><div>best day <b>'+fmtc(best)+'</b> · '+pl(X.days,"day")+' since '+(X.last?"last payout":"funded")+' <button type="button" class="secbtn btnGoal" style="margin-left:8px">🎯 '+(G?"Goal "+fmt(G.amt):"Set goal")+'</button></div>';
+    meta.innerHTML='<div><b>'+esc(N.txt)+'</b>'+(X.pending?' · '+pendingNote(X):'')+'</div><div>best day <b>'+fmtc(best)+'</b> · '+(X.pending?X.days+' settled + 1 pending':pl(X.days,"day"))+' since '+(X.last?"last payout":"funded")+' <button type="button" class="secbtn btnGoal" style="margin-left:8px">🎯 '+(G?"Goal "+fmt(G.amt):"Set goal")+'</button></div>';
     var pa=document.getElementById("pAdj");pa.hidden=true;pa.innerHTML="";
     var fc=document.getElementById("pFcast");if(fc){fc.hidden=true;fc.innerHTML="";}
     var el=document.getElementById("pConsist");el.className="consistency";el.style.display="block";
@@ -4255,7 +4255,7 @@
       '<div class="item"><div class="k">'+(X.po.thresh!=null?'Min payout (gross)':'Payout threshold')+'</div><div class="v edit" id="poThresh">'+fmt(thresh)+'</div></div>'+
       '<div class="item"><div class="k">Consistency cap</div><div class="v edit" id="poCons">'+(cons>0?cons+'%':'none')+'</div></div>'+
       '<div class="item"><div class="k">Min payout days</div><div class="v edit" id="poMin">'+minDays+'</div></div>'+
-      '<div class="item"><div class="k">Days '+(X.pays.length?"this cycle":"traded")+'</div><div class="v">'+days+'</div></div>'+
+      '<div class="item"><div class="k">Days '+(X.pays.length?"this cycle":"traded")+'</div><div class="v">'+days+(X.pending?' <span class="old" style="font-size:12px">+ 1 pending</span>':'')+'</div></div>'+
       '<div class="item"><div class="k">Best day</div><div class="v">'+(best>-Infinity?(X.xfa?fmtc(best):fmt(best)):"—")+'</div></div>'+
       '<div class="item"><div class="k">Total funded P&amp;L</div><div class="v" style="color:'+(X.profit>=0?"var(--green)":"var(--red)")+'">'+fmt(X.profit)+'</div></div>'+
       '</div>'+
@@ -4534,7 +4534,7 @@
   function disciplineStats(){
     var c=cfg(),log=curLog(),j=state.journal[modeKey()]||{},cap=maxTradesOf(),d,i;
     var tradingDays=0,adhered=0,adhSum=0,adhN=0,notSum=0,notN=0,logs=[];
-    var vOverCap=0,vStop=0,vMax=0,vTilt=0;
+    var vOverCap=0,vStop=0,vMax=0,vTilt=0,vDll=0,clean=0;
     for(d=1;d<=c.days;d++){
       if(!(d in log))continue;tradingDays++;
       var net=log[d],jd=j[d]||{},trs=jd.trades||[],flags=[];
@@ -4542,16 +4542,17 @@
       if(trs.length>cap){vOverCap++;flags.push(trs.length+" trades (cap "+cap+")");}
       if(net<=-c.maxloss){vMax++;flags.push("max-loss breach");}
       else if(net<=-c.stop){vStop++;flags.push("over daily stop");}
+      if(c.dllAmt>0&&net<=-c.dllAmt&&net>-c.maxloss){vDll++;flags.push("hit daily loss limit");}
       // tilt: 2+ consecutive losing trades, or a red day with cap-or-more trades
       var run=0,maxRun=0;for(i=0;i<trs.length;i++){var p=parseFloat(trs[i].p);if(!isNaN(p)&&p<0){run++;if(run>maxRun)maxRun=run;}else run=0;}
       var tilt=maxRun>=2||(net<0&&trs.length>=cap&&cap>0);
       if(tilt){vTilt++;flags.push("possible tilt");}
-      if(flags.length)logs.push({d:d,date:jd.date||"",flags:flags});
+      if(flags.length)logs.push({d:d,date:jd.date||"",flags:flags});else clean++; // clean = no stop/DLL/max-loss/cap/tilt flag
     }
     var adh=tradingDays?Math.round(adhered/tradingDays*100):0;
     var adhAvg=adhN?Math.round(adhSum/adhN):null,notAvg=notN?Math.round(notSum/notN):null;
     return{tradingDays:tradingDays,adhered:adhered,adh:adh,adhAvg:adhAvg,notAvg:notAvg,adhN:adhN,notN:notN,
-      vOverCap:vOverCap,vStop:vStop,vMax:vMax,vTilt:vTilt,totV:vOverCap+vStop+vMax+vTilt,logs:logs,cap:cap};
+      vOverCap:vOverCap,vStop:vStop,vMax:vMax,vTilt:vTilt,vDll:vDll,clean:clean,totV:vOverCap+vStop+vMax+vTilt+vDll,logs:logs,cap:cap};
   }
   function renderDiscipline(){
     var cap=maxTradesOf();
@@ -5055,7 +5056,7 @@
     // score once it's actually being used — otherwise judge on violations alone.
     var usesAdherence=s.adhered>0;
     var score=usesAdherence?s.adh:80;
-    score-=s.vMax*40;score-=s.vTilt*15;score-=s.vStop*8;score-=s.vOverCap*8;score-=early*6;
+    score-=s.vMax*40;score-=s.vTilt*15;score-=s.vStop*8;score-=s.vDll*10;score-=s.vOverCap*8;score-=early*6;
     if(cr.risk)score-=15;
     if(recent){
       if(recent.net<=-c.maxloss)score-=25;
@@ -5066,6 +5067,7 @@
     }
     score=Math.max(0,Math.min(100,Math.round(score)));
     var tier=score>=75?"good":(score>=45?"okay":"bad");
+    if(tier==="good"&&s.clean<s.tradingDays)tier="okay"; // "Locked in" only when every reviewed session is clean
     var severe=s.vMax>0||s.vTilt>=3||(recent&&recent.net<=-c.maxloss);
     return{tier:tier,severe:severe,stats:s,consistency:cr,recent:recent,early:early,streak:streak,score:score,usesAdherence:usesAdherence};
   }
@@ -5132,7 +5134,7 @@
       if(a.streak>=3)msg=coachPick(COACH_MSG.good.hotstreak,seed+"good-streak");
       else if(pi.total>0&&pi.total>=c.target*0.85&&pi.total<c.target)msg=coachPick(COACH_MSG.good.nearTarget,seed+"good-near");
       else msg=coachPick(COACH_MSG.good.general,seed+"good-gen");
-      pts.push(a.usesAdherence?(s.adh+"% plan adherence · "+pl(s.tradingDays,"session")):pl(s.tradingDays,"clean session"));
+      pts.push(a.usesAdherence?(s.adh+"% plan adherence · "+pl(s.tradingDays,"session")):(s.clean===s.tradingDays?pl(s.tradingDays,"clean session"):s.clean+" clean of "+pl(s.tradingDays,"session")));
       if(c.consPct>0&&!a.consistency.risk&&a.consistency.share!=null)pts.push("consistency clean · best day "+Math.round(a.consistency.share*100)+"% of total");
       if(a.streak>=2)pts.push(a.streak+"-day green streak");
     } else if(a.tier==="okay"){
@@ -5140,8 +5142,10 @@
       if(a.consistency.risk)msg=coachPick(COACH_MSG.okay.consistency,seed+"okay-cons");
       else if(s.vOverCap>0)msg=coachPick(COACH_MSG.okay.capWarning,seed+"okay-cap");
       else msg=coachPick(COACH_MSG.okay.general,seed+"okay-gen");
-      pts.push(a.usesAdherence?(s.adh+"% plan adherence"):pl(s.tradingDays,"session")+" logged");
-      if(s.totV)pts.push(pl(s.totV,"violation")+" flagged");
+      pts.push(a.usesAdherence?(s.adh+"% plan adherence"):s.clean+" clean of "+pl(s.tradingDays,"session"));
+      if(s.vDll)pts.push(pl(s.vDll,"day")+" hit the "+fmt(c.dllAmt)+" daily loss limit");
+      if(s.vStop)pts.push(pl(s.vStop,"day")+" past your "+fmt(c.stop)+" stop");
+      else if(s.totV)pts.push(pl(s.totV,"violation")+" flagged");
     } else {
       cls="bad";tierLabel="Off track";
       if(a.severe)msg=coachPick(COACH_MSG.bad.severe,seed+"bad-sev");
@@ -8089,7 +8093,7 @@
 </script>
 <script>
 // Keep in step with CACHE in service-worker.js, so the version on screen says which build is running.
-var APP_BUILD="v113";
+var APP_BUILD="v114";
 document.querySelectorAll(".appbuild").forEach(function(el){el.textContent=APP_BUILD;});
 document.getElementById("btnUpdate").addEventListener("click",function(){
   var b=this;b.disabled=true;b.textContent="Checking…";
