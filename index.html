@@ -501,6 +501,7 @@
   :root[data-theme="light"] .day.win{border-color:var(--green)}
   .day.breach{border-color:var(--red);box-shadow:0 0 0 1px var(--red),0 0 18px var(--red-soft)}
   .pnl-win{color:var(--green)}.pnl-amber{color:var(--amber)}.pnl-loss{color:var(--red)}
+  .day .tgt.pnl-win{color:var(--green)}.day .tgt.pnl-loss{color:var(--red)}
   .day .flag{display:inline-block;font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:2px;vertical-align:middle;letter-spacing:.04em}
   .day .flag.stop{background:var(--amber-soft);color:var(--amber)}
   .day .flag.max{background:var(--red-soft);color:var(--red)}
@@ -2470,8 +2471,8 @@
             if(why){cls.push("risk");riskN++;}
             content='<span class="cn">'+cur.getDate()+'</span><span class="cplan">Day '+pdn+(isPass?' · pass':'')+'</span><span class="cpt">'+(P.live[pdn-1]>0?'+'+fmt(P.live[pdn-1]):'just trade')+'</span>'+(why?'<span class="crisk">▲ '+why+'</span>':'');
           }else if(xfaOn[iso]){
-            var xd=xfaOn[iso],xt=XC.day[xd];cls.push("open","plan");if(xt.last)cls.push("passday");if(XC.over){cls.push("risk");riskN++;}openCount++;
-            content='<span class="cn">'+cur.getDate()+'</span><span class="cplan">Day '+xd+(xt.last?' · goal':'')+'</span><span class="cpt">+'+fmt(xt.t)+'</span>'+(XC.over?'<span class="crisk">▲ over '+XC.cons+'%</span>':'');
+            var xd=xfaOn[iso],xt=XC.day[xd];cls.push("open","plan");if(xt.last)cls.push("passday");if(XC.over&&xt.t>XC.cons/100*XC.aim){cls.push("risk");riskN++;}openCount++;
+            content='<span class="cn">'+cur.getDate()+'</span><span class="cplan">Day '+xd+(xt.last?' · goal':'')+'</span><span class="cpt">+'+fmt(xt.t)+'</span>'+(XC.over&&xt.t>XC.cons/100*XC.aim?'<span class="crisk">▲ over '+XC.cons+'%</span>':'');
           }else if(extraOn[iso]){
             // past the plan's days: what it takes at the plan's pace, or to reach the minimum days
             var isPass2=iso===pi.iso;cls.push("open","plan","extra");if(isPass2)cls.push("passday");if(rbDue&&iso>=rbDue)cls.push("late");openCount++;
@@ -2499,7 +2500,7 @@
     // logged days dated on a weekend / market holiday can't show on this weekday grid — name them
     var offDays=[];for(var od=1;od<=c.days;od++){if((od in log)&&j[od]&&j[od].date){var odt=new Date(j[od].date+"T00:00:00"),ow=odt.getDay();if(ow===0||ow===6||holidayOn(j[od].date))offDays.push("Day "+od+" ("+weekdayLbl(j[od].date)+")");}}
     if(offDays.length)statusTxt+=' · <span class="a">'+offDays.join(", ")+' '+(offDays.length===1?"is":"are")+' dated on a non-trading day — open '+(offDays.length===1?"it":"them")+' and fix the date</span>';
-    if(XC&&XC.per>0){var lastX=projectedDates()[Math.max.apply(null,Object.keys(XC.day).map(Number))];statusTxt+=" · <b>+"+fmt(XC.per)+"/day</b> reaches "+esc(XC.label)+(lastX?" ≈ <b>"+weekdayLbl(lastX)+"</b>":"");}
+    if(XC&&XC.per>0){var lastX=projectedDates()[Math.max.apply(null,Object.keys(XC.day).map(Number))];statusTxt+=" · about <b>+"+fmt(XC.per)+"/day</b> reaches "+esc(XC.label)+(lastX?" ≈ <b>"+weekdayLbl(lastX)+"</b>":"");}
     else if(XC&&XC.left<=0)statusTxt+=" · "+esc(XC.label)+" covered";
     if(!pi.hit&&pi.iso)statusTxt+=" · on plan, passes ≈ <b>"+weekdayLbl(pi.iso)+"</b>"+(pi.extra&&!pi.minHeld?" ("+pl(pi.extra,"day")+" past the plan)":"")+(pi.minHeld?" (min "+pi.minD+" days)":"")+(rvp&&rvp.late?' <span class="r">— after the rebill</span>':'');
     // the fastest path that keeps consistency clean, at a day size you've actually shown you can make
@@ -3096,7 +3097,7 @@
       hd1.style.display="none";w1.style.display="none";hd1.textContent="";
       var XD=payoutState(),ND=XD.next||xfaNext(XD),XP=xfaDayPlan(XD,c,log,proj);
       hd2.textContent="Since "+(XD.last?"your "+weekdayLbl(XD.last)+" payout":"funded")+" · "+(XD.ready?"payout ready":ND.txt)+(XD.pending?" · "+pendingNote(XD):"")+
-        (XP&&XP.per>0?" · "+fmt(XP.per)+"/day over "+pl(XP.n,"day")+" to "+XP.label:(XP&&XP.left<=0?" · "+XP.label+" covered":""));
+        (XP&&XP.per>0?" · about "+fmt(XP.per)+"/day over "+pl(XP.n,"day")+" to "+XP.label:(XP&&XP.left<=0?" · "+XP.label+" covered":""));
     }else{
       hd1.style.display="none";w1.style.display="none";
       hd2.textContent="Push to Target — Day 1–"+c.days+" · "+needTxt;
@@ -3104,6 +3105,8 @@
     hd1.insertAdjacentHTML("beforeend",'<span class="chev">▾</span>');
     hd2.insertAdjacentHTML("beforeend",'<span class="chev">▾</span>');
     if(hd2.classList.contains("collapsed"))w2.style.display="none";
+    var XS={}; // XFA: running profit since the last payout, per logged day
+    if(c.xfa){var xj=curJournal(),xrun=0;for(var xd=1;xd<=c.days;xd++){if(!(xd in log))continue;var xdt=xj[xd]&&xj[xd].date;if(XD.last&&!(xdt&&xdt>XD.last))continue;xrun+=log[xd];XS[xd]=xrun;}}
     var stopBreaches=0,maxBreaches=0,dllHits=0,guardReasons=entryGuardCheck();
     for(var i=0;i<c.days;i++){
       var d=i+1,target=t[i],cumv=P.cum[i],phase=phases[i];
@@ -3113,7 +3116,7 @@
       if(logged){
         if(c.xfa&&val>0){div.classList.add("win");check='<span class="dst win">✓ Green</span>';pc="pnl-win";}
         else if(c.xfa){div.classList.add("loss");check='<span class="dst loss">✕ Red</span>';pc="pnl-loss";}
-        if(c.xfa&&XD&&XD.pending){var jx=curJournal()[d];if(jx&&jx.date===XD.pending.date)check+=' <span class="old" title="Topstep settles the day at 5:00 PM CT">· pending</span>';}
+        if(c.xfa){if(XD&&XD.pending){var jx=curJournal()[d];if(jx&&jx.date===XD.pending.date)check+=' <span class="old" title="Topstep settles the day at 5:00 PM CT">· pending</span>';}}
         else if(val>=target){div.classList.add("win");check='<span class="dst win">✓ Hit</span>';pc="pnl-win";}
         else if(val>0){div.classList.add("partial");check='<span class="dst partial">~ Partial</span>';pc="pnl-amber";}
         else{div.classList.add("loss");check='<span class="dst loss">✕ Miss</span>';pc="pnl-loss";}
@@ -3123,7 +3126,7 @@
           if(c.dllAmt>0&&val<=-c.dllAmt){notes=' <span class="flag stop">◼ hit daily loss limit — paused</span>';dllHits++;}
           if(val<=-c.stop){notes+=' <span class="flag stop">▲ over daily stop</span>';stopBreaches++;}
         }
-        actualHtml='Actual: <b class="'+pc+'">'+fmt(val)+'</b>'+(isCopied?' <span class="copytag">⇄ copied</span>':'')+notes;
+        actualHtml=(c.xfa&&XS[d]!=null?'':'Actual: <b class="'+pc+'">'+fmt(val)+'</b>')+(isCopied?' <span class="copytag">⇄ copied</span>':'')+notes;
       }
       var jj=(state.journal[modeKey()]||{})[d]||null;
       var trs=(jj&&jj.trades)||[],jnote=(jj&&jj.note)||"",jdate=(jj&&jj.date)||"",hasTr=trs.length>0;
@@ -3168,7 +3171,7 @@
       var netHint=hasTr?("Net = sum of "+trs.length+" trade"+(trs.length>1?"s":"")+" ("+fmt(sumTrades(trs))+")"):(isCopied?"Copied from "+esc(followL.name)+" — save to override":"Net P&L for the day (e.g. 240 or -120)");
       div.innerHTML=
         '<div class="dh"><span>Day '+d+' '+wkLbl+'</span><span>'+check+'</span></div>'+
-        (c.xfa?(XP&&XP.day[d]?'<div class="tgt">+'+fmt(XP.day[d].t)+'</div><div class="cum">Since payout: '+fmt(XP.day[d].cum)+(XP.day[d].last?' · '+esc(XP.label):'')+'</div>'+(XP.over?'<div class="lockmsg amber">▲ +'+fmt(XP.per)+' is over '+XP.cons+'% of '+fmt(XP.aim)+' — add trading days</div>':''):''):'<div class="tgt">+'+fmt(target)+'</div>'+
+        (c.xfa?(XP&&XP.day[d]?'<div class="tgt">+'+fmt(XP.day[d].t)+'</div><div class="cum">Since payout: '+fmt(XP.day[d].cum)+(XP.day[d].last?' · '+esc(XP.label):'')+'</div>'+(XP.over&&XP.day[d].t>XP.cons/100*XP.aim?'<div class="lockmsg amber">▲ +'+fmt(XP.day[d].t)+' is over '+XP.cons+'% of '+fmt(XP.aim)+' — add trading days</div>':''):(XS[d]!=null?'<div class="tgt '+pc+'">'+(val>0?"+":"")+fmtc(Math.round(val*100)/100)+'</div><div class="cum">Since payout: '+fmtc(Math.round(XS[d]*100)/100)+'</div>':'')):'<div class="tgt">+'+fmt(target)+'</div>'+
         '<div class="cum">Cumulative target: '+fmt(cumv)+'</div>')+
         '<div class="actual">'+actualHtml+'</div>'+
         jbadge+
@@ -3947,9 +3950,18 @@
     var left=Math.round((aim-base)*100)/100,P={aim:aim,left:left,n:open.length,day:{},cons:X.cons,
       label:G?"your "+fmt(G.amt)+" goal":"the next payout ("+fmtc(aim)+")"};
     if(!open.length||left<=0){P.per=0;return P;}
-    P.per=Math.ceil(left/open.length);
-    open.forEach(function(dd,i){var last=i===open.length-1;P.day[dd]={t:last?Math.max(0,Math.ceil(left-P.per*i)):P.per,cum:last?aim:base+P.per*(i+1),last:last};});
-    P.over=X.cons>0&&P.per>X.cons/100*aim;
+    P.per=Math.ceil(left/open.length); // the average day
+    // v120: days vary like a real week, not one flat number — a fixed pattern by day number (so a day's target doesn't
+    // jump around between visits), rounded to $5, summing exactly to what's left, and no day over the consistency cap
+    var M=[0.85,1.15,0.95,1.3,0.8,1.1,1.2,0.9,1.05,0.7],cap=X.cons>0?Math.floor(X.cons/100*aim):Infinity;
+    var w=open.map(function(dd){return M[dd%M.length];}),S=w.reduce(function(a,b){return a+b;},0);
+    var t=w.map(function(x){return Math.min(cap,Math.max(5,Math.round(left*x/S/5)*5));});
+    var diff=Math.round((left-t.reduce(function(a,b){return a+b;},0))*100)/100;
+    for(var k=t.length-1;k>=0&&Math.abs(diff)>0.004;k--){var room=diff>0?cap-t[k]:t[k];var adj=diff>0?Math.min(diff,room):-Math.min(-diff,room);t[k]=Math.round((t[k]+adj)*100)/100;diff=Math.round((diff-adj)*100)/100;}
+    if(diff>0.004)t[t.length-1]+=diff; // every day already at the cap: the plan needs more days (flagged below)
+    var run=base;
+    open.forEach(function(dd,i){var last=i===open.length-1;run+=t[i];P.day[dd]={t:t[i],cum:last?aim:run,last:last};});
+    P.over=t.some(function(x){return x>cap+0.004;});
     return P;
   }
   // Topstep settles a trading day at 5:00 PM CT: until then today's P&L is pending — not in profit since payout or best day
@@ -5544,6 +5556,8 @@
   var acSheetOpen=false,acQ="",acFirm="";
   function acctProgress(a){
     return asAcct(a,function(){var c=cfg(),cs=countedStats(c),st=stageOfId(a.id);
+      if(c.xfa){var X=payoutState(),G=goalInfo(X),tot=Math.round((X.cycle+(X.pending?X.pending.net:0))*100)/100,tg=G?G.need:xfaNeed(X);
+        return{total:tot,target:tg,days:X.days+(X.pending?1:0),stage:st,xfa:true,goal:!!G,pct:tg>0?Math.max(0,Math.min(100,tot/tg*100)):0};}
       return{total:cs.total,target:c.target,days:cs.days,stage:st,pct:c.target>0?Math.max(0,Math.min(100,cs.total/c.target*100)):0};});
   }
   function acRow(a,indent){
@@ -5552,7 +5566,7 @@
       '<span class="acn">'+(a.lead?"★ ":(leaderOf(a)?"⇄ ":""))+esc(a.name)+(cur?' <small>open</small>':'')+'</span>'+
       '<span class="acs">'+acctSub(a)+' · '+P.stage+'</span>'+
       '<span class="acp"><span class="acbar"><i style="width:'+P.pct.toFixed(0)+'%;background:var(--'+(P.total<0?"red":(P.pct>=100?"green":"accent"))+')"></i></span>'+
-      '<b class="'+(P.total>0?"g":(P.total<0?"r":""))+'">'+fmt(P.total)+'</b> / '+fmt(P.target)+(P.days?' · '+pl(P.days,"day"):'')+'</span>'+
+      '<b class="'+(P.total>0?"g":(P.total<0?"r":""))+'">'+fmt(P.total)+'</b> / '+fmt(P.target)+(P.xfa?(P.goal?' goal':' next payout')+' since payout':'')+(P.days?' · '+pl(P.days,"day"):'')+'</span>'+
       '<span class="acb">'+acctBadges(a)+'</span></button>'+
       '<select class="acact" data-act="'+a.id+'" aria-label="Manage '+esc(a.name)+'"><option value="">⋯</option><option value="rename">Rename</option><option value="dup">Duplicate</option><option value="up">Move up</option><option value="down">Move down</option><option value="del">Delete…</option></select></div>';
   }
@@ -8121,7 +8135,7 @@
 </script>
 <script>
 // Keep in step with CACHE in service-worker.js, so the version on screen says which build is running.
-var APP_BUILD="v119";
+var APP_BUILD="v120";
 document.querySelectorAll(".appbuild").forEach(function(el){el.textContent=APP_BUILD;});
 document.getElementById("btnUpdate").addEventListener("click",function(){
   var b=this;b.disabled=true;b.textContent="Checking…";
