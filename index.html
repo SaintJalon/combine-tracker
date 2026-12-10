@@ -2126,13 +2126,21 @@
     if(pr.act)t+=" + "+(typeof pr.act==="number"?fmt(pr.act):pr.act)+" activation";
     return t;
   }
+  // Topstep Express Funded (XFA) payout rules for the Combines that don't carry their own: the Consistency path —
+  // 3+ trading days, best day no more than 40% of the profit since your last payout, $125 minimum, 90/10.
+  (function(){
+    var CAP={combine:{"50k":3000,"100k":4000,"150k":6000},static:{"25k":4000,"50k":8000,"100k":10000,"150k":12000}};
+    ["combine","static"].forEach(function(pk){var pl=FIRMS.topstep.plans[pk];
+      pl.order.forEach(function(k){var z=pl.sizes[k];if(!z.po)z.po={thresh:125,cons:40,minDays:3,split:0.9,cap:CAP[pk][k]||0,everyTxt:"after 3+ days with your best day ≤ 40% of the profit"};});});
+    var fz=FIRMS.topstep.plans.freedom.sizes["250k"];if(!fz.po)fz.po={thresh:125,cons:0,minDays:5,split:0.9,cap:25000,everyTxt:"after 5 winning days"};
+  })();
   // Topstep Best Trading Combine (Labs #014): same rules at every size, only the numbers change
   (function(){
     var P=FIRMS.topstep.plans.best,Z={"5k":5000,"10k":10000,"20k":20000,"25k":25000,"50k":50000},
       T={"5k":[600,300,2],"10k":[1200,600,3],"20k":[2000,1000,4],"25k":[3000,1500,4],"50k":[6000,3000,5]};
     P.order.forEach(function(k){var t=T[k];
       P.sizes[k]=S("TopStep","Best Trading Combine",Z[k],{target:t[0],maxloss:t[1],maxlossLabel:"Max Loss Limit",dd:"Static (fixed floor)",ddDesc:TS_BEST,
-        contracts:t[2]+" minis / "+(t[2]*10)+" micros",contractsShort:t[2]+"-mini",mindays:"no minimum",minShort:"—",locks:false,oneTime:true,
+        contracts:t[2]+" minis / "+(t[2]*10)+" micros",contractsShort:t[2]+"-mini",mindays:"no minimum",minShort:"—",locks:false,oneTime:true,xfaKeepMLL:true,
         po:{thresh:125,cons:0,minDays:0,split:0.8,everyTxt:"any time you have $125+"}});});
   })();
   function firm(){return FIRMS[state.firm]||FIRMS.topstep;}
@@ -2204,6 +2212,7 @@
     if(state.dllAmt&&state.dllAmt[k]!=null){c.dllAmt=state.dllAmt[k];c.dll=c.dllAmt>0?fmt(c.dllAmt)+" soft":"None";}
     // Consistency doesn't fail you for a big day — the profit target rises until the best day fits:
     // effective target = max(base, best day / consistency %). Evaluations only; funded payouts have their own rule.
+    if(isXfa()){var xm=0,xl=curLog();for(var xq in xl)if(xl.hasOwnProperty(xq)&&+xq>xm)xm=+xq;c.days=Math.min(MAX_DAYS,Math.max(5,xm+1));c.xfa=true;}
     c.baseTarget=c.target;c.bestDay=0;
     if(c.consPct>0&&stageOf()!=="funded"){var cs=countedStats(c);c.bestDay=cs.best>0?cs.best:0;c.target=CTRules.effectiveTarget(c.baseTarget,c.bestDay,c.consPct/100);}
     c.targetRaised=c.target>c.baseTarget;
@@ -2374,6 +2383,7 @@
   // → {hit:true} once the target is in and the minimum met, else {iso, day (plan day, or null past the
   //   plan), sessions, extra (sessions past the plan), minHeld, minD, left}
   function passInfo(){
+    if(isXfa())return{hit:false,xfa:true,iso:null,day:null,sessions:0,extra:0,minHeld:false,minD:0,left:0,up:[],open:[]};
     var c=cfg(),P=livePlan(),cs=countedStats(c),left=c.target-cs.total,open=openPlanDays();
     var minD=parseInt(c.minShort,10);if(isNaN(minD))minD=0;
     var minLeft=Math.max(0,minD-cs.days);
@@ -2909,6 +2919,7 @@
       if(raw)state=Object.assign(state,(typeof raw==="string")?JSON.parse(raw):raw);
     }catch(e){if(mem.s)state=Object.assign(state,mem.s);}
     if(migrateV67()){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+    if(migrateV111()){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
     if(clearStaleDates()){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
     ensureAccounts();
   }
@@ -2930,6 +2941,23 @@
       [log,own,j].forEach(function(o){if(!o)return;var src=Object.assign({},o);Object.keys(o).forEach(function(x){delete o[x];});Object.keys(src).forEach(function(x){o[map[x]]=src[x];});});
     });
     state.mig67=true;return true;
+  }
+  // v111, once: Topstep Express Funded accounts start at $0. Back up everything first, then mark Topstep accounts named
+  // "XFA" / "Express Funded" funded (logs, journal and payouts untouched), and drop any balance they carry that was typed
+  // in account-size terms. The account's start moves back to its first payout if needed so the payouts keep counting.
+  function migrateV111(){
+    if(state.mig111||!Array.isArray(state.accounts))return false;
+    try{if(!localStorage.getItem("ct_backup_before_v111"))localStorage.setItem("ct_backup_before_v111",localStorage.getItem(KEY)||JSON.stringify(state));}catch(e){return false;}
+    state.accounts.forEach(function(a){
+      if(!a||a.firm!=="topstep"||a.plan==="challenge")return;
+      if(/\bxfa\b|express\s*funded/i.test(a.name||"")&&stageOfId(a.id)!=="funded"){if(!state.stage)state.stage={};state.stage[a.id]="funded";
+        var m=state.attemptMeta&&state.attemptMeta[a.id],P=(state.payouts&&state.payouts[a.id])||[];
+        P.forEach(function(x){if(m&&m.start&&x&&x.date&&x.date<m.start)m.start=x.date;});}
+      if(stageOfId(a.id)!=="funded")return;
+      var k="acct:"+a.id,f=FIRMS.topstep.plans[a.plan],sz=f&&f.sizes[a.size];
+      if(sz&&state.balance&&state.balance[k]>=sz.size/2)delete state.balance[k];
+    });
+    state.mig111=true;return true;
   }
   // v79: a date on a day with no P&L, trades or note (from tapping a calendar cell, or opening and
   // closing a day's date picker) used to count as a real day and scramble the projected dates. Clear it.
@@ -3030,7 +3058,7 @@
     var cb=document.getElementById("copyBar");
     if(followL){cb.className="copybar on";cb.innerHTML="⇄ <b>Currently following "+esc(followL.name)+"</b> — your own logged days stay put; every other day mirrors "+esc(followL.name)+" live (1:1) and updates when it changes. Log or override any day to make it yours.";}
     else{cb.className="copybar";cb.innerHTML="";}
-    var buildCount=phases.filter(function(p){return p==="build";}).length;
+    var buildCount=c.xfa?0:phases.filter(function(p){return p==="build";}).length;
     var w1=document.getElementById("week1"),w2=document.getElementById("week2");
     var cols=(c.days<=6)?"days d3":"days";
     w1.className=cols;w2.className=cols;w1.innerHTML="";w2.innerHTML="";
@@ -3050,6 +3078,10 @@
       hd1.style.display="";w1.style.display=hd1.classList.contains("collapsed")?"none":"";
       hd1.textContent="Build the Buffer — Day 1–"+buildCount+" · "+needTxt;
       hd2.textContent="Push to Target — Day "+(buildCount+1)+"–"+c.days;
+    }else if(c.xfa){
+      hd1.style.display="none";w1.style.display="none";hd1.textContent="";
+      var XD=payoutState(),xl2=Math.max(0,Math.round((xfaNeed(XD)-XD.cycle)*100)/100);
+      hd2.textContent="Since "+(XD.last?"your "+weekdayLbl(XD.last)+" payout":"funded")+" · "+(XD.ready?"payout ready":fmt(xl2)+" more for the next payout");
     }else{
       hd1.style.display="none";w1.style.display="none";
       hd2.textContent="Push to Target — Day 1–"+c.days+" · "+needTxt;
@@ -3064,7 +3096,9 @@
       var div=document.createElement("div");div.className="day"+(isCopied?" copied":"");
       var logged=(d in log),val=logged?log[d]:null,check="",actualHtml="",pc="";
       if(logged){
-        if(val>=target){div.classList.add("win");check='<span class="dst win">✓ Hit</span>';pc="pnl-win";}
+        if(c.xfa&&val>0){div.classList.add("win");check='<span class="dst win">✓ Green</span>';pc="pnl-win";}
+        else if(c.xfa){div.classList.add("loss");check='<span class="dst loss">✕ Red</span>';pc="pnl-loss";}
+        else if(val>=target){div.classList.add("win");check='<span class="dst win">✓ Hit</span>';pc="pnl-win";}
         else if(val>0){div.classList.add("partial");check='<span class="dst partial">~ Partial</span>';pc="pnl-amber";}
         else{div.classList.add("loss");check='<span class="dst loss">✕ Miss</span>';pc="pnl-loss";}
         var notes="";
@@ -3118,11 +3152,11 @@
       var netHint=hasTr?("Net = sum of "+trs.length+" trade"+(trs.length>1?"s":"")+" ("+fmt(sumTrades(trs))+")"):(isCopied?"Copied from "+esc(followL.name)+" — save to override":"Net P&L for the day (e.g. 240 or -120)");
       div.innerHTML=
         '<div class="dh"><span>Day '+d+' '+wkLbl+'</span><span>'+check+'</span></div>'+
-        '<div class="tgt">+'+fmt(target)+'</div>'+
-        '<div class="cum">Cumulative target: '+fmt(cumv)+'</div>'+
+        (c.xfa?'':'<div class="tgt">+'+fmt(target)+'</div>'+
+        '<div class="cum">Cumulative target: '+fmt(cumv)+'</div>')+
         '<div class="actual">'+actualHtml+'</div>'+
         jbadge+
-        '<span class="tag '+tagClass(phase)+'">'+tagLabel(phase)+'</span>'+
+        (c.xfa?'':'<span class="tag '+tagClass(phase)+'">'+tagLabel(phase)+'</span>')+
         '<div class="editor'+(openDay===d?" open":"")+'"><div class="hint">'+netHint+'</div>'+
         '<div class="row"><input class="netin" type="number" step="1" value="'+(logged?val:"")+'" placeholder="0"'+(hasTr?" readonly":"")+'>'+
         '<button class="save">Save</button><button class="clear">Clear</button></div>'+
@@ -3205,7 +3239,7 @@
           }
         });
       })(div,d);
-      (phase==="build"?w1:w2).appendChild(div);
+      (phase==="build"&&!c.xfa?w1:w2).appendChild(div);
     }
     var bb=document.getElementById("breachBar");
     if(maxBreaches>0){bb.className="breachbar on bad";bb.innerHTML="✕ "+maxBreaches+" day"+(maxBreaches>1?"s":"")+" hit your Max Loss ("+fmt(ML)+") — that ends the account. Reset and protect the floor.";}
@@ -3219,8 +3253,41 @@
   // consistency or day count shows the Convert bar instead, so browsing plans on an account
   // with logged days can never archive its eval by accident.
   var autoFundArmed=false;
+  var PROG_OF=null,PROG_META=null;
+  function xfaProgress(c){
+    var X=payoutState(),need=xfaNeed(X),cyc=X.cycle,best=X.best>-Infinity?X.best:0,left=Math.max(0,Math.round((need-cyc)*100)/100);
+    var pct=need>0?Math.max(0,Math.min(100,cyc/need*100)):100,since=X.last?"your "+weekdayLbl(X.last)+" payout":"you were funded";
+    var of=document.querySelector(".progress .top .of"),meta=document.querySelector(".progress .meta");
+    of.innerHTML='/ <span id="pTargetTxt">'+fmt(need)+'</span> for the next payout';
+    document.getElementById("pTotal").textContent=fmt(cyc);
+    document.getElementById("pPct").textContent=Math.round(pct)+"% to next payout";
+    document.getElementById("pFill").style.width=pct+"%";
+    meta.innerHTML='<div><b>'+fmt(left)+'</b> more profit needed</div><div>best day <b>'+fmt(best)+'</b> · '+pl(X.days,"day")+' since '+(X.last?"last payout":"funded")+'</div>';
+    var pa=document.getElementById("pAdj");pa.hidden=true;pa.innerHTML="";
+    var fc=document.getElementById("pFcast");if(fc){fc.hidden=true;fc.innerHTML="";}
+    var el=document.getElementById("pConsist");el.className="consistency";el.style.display="block";
+    var h="";
+    if(X.days===0)h="No trading days since "+since+" yet. Profit for the next payout counts from here.";
+    else if(cyc<=0)h="Profit since "+since+": <b>"+fmt(cyc)+"</b>. The "+(X.cons>0?X.cons+"% consistency check starts once you're green":"payout count starts once you're green")+".";
+    else if(X.cons>0){
+      var share=best/cyc,ok=share<=X.cons/100+1e-9;
+      h=(ok?"✓ <b>Consistency OK:</b> ":"▲ <b>Consistency not met:</b> ")+"best day "+fmt(best)+" is "+Math.round(share*100)+"% of the "+fmt(cyc)+" profit since "+since+" (limit "+X.cons+"%)."+
+        (ok?"":" Reach <b>"+fmt(need)+"</b> profit since the payout — "+fmt(left)+" more — without a day bigger than "+fmt(best)+".");
+      el.classList.add(ok?"ok":"warn");
+    }else h="Profit since "+since+": <b>"+fmt(cyc)+"</b>. No consistency rule on these payouts.";
+    var gates=X.gates.filter(function(g){return !/over \d+% cap/.test(g);});
+    if(!X.ready&&gates.length&&X.days>0)h+=" Still needed: "+gates.join(" · ")+".";
+    el.innerHTML=h;
+    var cv=document.getElementById("pConvert");
+    if(X.ready){cv.className="convertbar show";cv.innerHTML="<span>$ <b>Payout ready</b> — "+(X.last?"since your "+weekdayLbl(X.last)+" payout ":"")+"you can request up to <b>"+fmt(X.avail)+"</b>.</span><button type=\"button\" id=\"btnLogPayout\">＋ Log payout</button>";}
+    else{cv.className="convertbar";cv.innerHTML="";}
+  }
   function refreshProgress(){
     var armed=autoFundArmed;autoFundArmed=false;
+    var of0=document.querySelector(".progress .top .of"),meta0=document.querySelector(".progress .meta");
+    if(PROG_OF===null){PROG_OF=of0.innerHTML;PROG_META=meta0.innerHTML;}
+    if(isXfa()){xfaProgress(cfg());return;}
+    if(!document.getElementById("pPace")){of0.innerHTML=PROG_OF;meta0.innerHTML=PROG_META;}
     var c=cfg(),T=c.target,cs=countedStats(c),total=cs.total,daysLogged=cs.days,best=cs.best;
     var pct=Math.max(0,Math.min(100,(total/T)*100)),remaining=Math.max(0,T-total),daysLeft=c.days-daysLogged;
     var pace=daysLeft>0?remaining/daysLeft:0;
@@ -3343,8 +3410,10 @@
     // ever moves up from a new high, it stays where it was — new profit has to clear the old high first
     var paid=0;fundedPayouts().forEach(function(p){paid+=p.amount;days.push({d:1e9,date:p.date||isoDate(),net:-p.amount});});
     days.sort(function(x,y){var a=x.date||"",b=y.date||"";return a<b?-1:(a>b?1:x.d-y.d);});
-    var autoBal=c.size+total-paid;
-    var bal=(state.balance&&state.balance[k])?state.balance[k]:autoBal;
+    var xfa=isXfa();
+    var autoBal=(xfa?0:c.size)+total-paid;
+    // an XFA balance typed in account-size terms (e.g. 25,527.98) predates the $0 start — ignore it
+    var bal=(state.balance&&state.balance[k]&&!(xfa&&state.balance[k]>=c.size/2))?state.balance[k]:autoBal;
     var ddl=(c.dd||"").toLowerCase(),isStatic=ddl.indexOf("static")>=0,isIntra=ddl.indexOf("intraday")>=0;
     // End-of-day trailing only moves on a finished day's close: days before today, or today after the
     // 4:00 PM CT session close. Until then today's result shows as where the floor moves if you finish here.
@@ -3353,15 +3422,25 @@
     // TopStep static: the Max Loss Limit goes to $0 after the first funded payout, so the floor locks at the
     // starting balance and only the profit left in the account is buffer
     var zeroes=isStatic&&!!c.mllZeroAfterPayout&&stageOf()==="funded",zeroed=zeroes&&paid>0;
-    if(isStatic)floor=zeroed?c.size:c.size-c.maxloss;
+    var fAfter=zeroes?c.size:null;
+    if(xfa){
+      // XFA: the Max Loss Limit sits below $0 (static, or trailing up to $0) until the first payout, then it's $0 —
+      // the floor is $0 and the whole balance is the buffer. The Best Trading Combine keeps its Max Loss after payouts.
+      zeroes=!c.xfaKeepMLL;zeroed=zeroes&&paid>0;fAfter=zeroes?0:null;
+      if(zeroed)floor=0;
+      else if(isStatic)floor=-c.maxloss;
+      else{var xc=isIntra||nowCSTMinutes()>=16*60,XF=CTRules.eodFloor({size:0,maxloss:c.maxloss,locks:true,lockOff:0,days:days,today:isoDate(),closed:xc,balance:bal});
+        floor=XF.floor;if(!xc&&Math.round(XF.prospective)!==Math.round(floor))prospective=XF.prospective;}
+    }
+    else if(isStatic)floor=zeroed?c.size:c.size-c.maxloss;
     else{
       var closed=isIntra||nowCSTMinutes()>=16*60;
       var F=CTRules.eodFloor({size:c.size,maxloss:c.maxloss,locks:c.locks,lockOff:c.lockOff,days:days,today:isoDate(),closed:closed,balance:bal});
       floor=F.floor;if(!closed&&Math.round(F.prospective)!==Math.round(floor))prospective=F.prospective;
     }
     var buffer=bal-floor;
-    return{c:c,bal:bal,autoBal:autoBal,floor:floor,prospective:prospective,isStatic:isStatic,buffer:buffer,paid:paid,
-      zeroes:zeroes,zeroed:zeroed,floorAfterPayout:zeroes?c.size:floor,maxloss:zeroed?0:c.maxloss};
+    return{c:c,bal:bal,autoBal:autoBal,floor:floor,prospective:prospective,isStatic:isStatic,buffer:buffer,paid:paid,xfa:xfa,
+      zeroes:zeroes,zeroed:zeroed,floorAfterPayout:fAfter!=null?fAfter:floor,maxloss:zeroed?0:c.maxloss};
   }
   function renderBuffer(){
     var B=bufferInfo(),c=B.c,host=document.getElementById("bufCard"),k=modeKey(),bal=B.bal,autoBal=B.autoBal,floor=B.floor,prospective=B.prospective,isStatic=B.isStatic,buffer=B.buffer;
@@ -3374,7 +3453,7 @@
     else{mcls="ok";msg="Healthy buffer. Keep any single loss well inside it.";}
     if(B.zeroed&&buffer>0)msg+=" After your payout the Max Loss Limit is $0 — this "+fmt(buffer)+" left in the account is all the buffer you have.";
     else if(B.zeroes&&buffer>0)msg+=" Your first payout drops the Max Loss Limit to $0 — only the profit you leave in stays as buffer.";
-    var floorNote=B.zeroed?"locked at start — Max Loss $0 after payout":prospective!=null?"moves to "+fmt(prospective)+" at close if you finish here":isStatic?"static — fixed":(c.locks?(floor>=c.size+(c.lockOff||0)?(c.lockOff?"locked at start + "+fmt(c.lockOff):"locked at start"):"trailing up"):"trailing");
+    var floorNote=B.zeroed?(B.xfa?"Max Loss $0 since your first payout":"locked at start — Max Loss $0 after payout"):prospective!=null?"moves to "+fmt(prospective)+" at close if you finish here":isStatic?"static — fixed":(c.locks?(floor>=c.size+(c.lockOff||0)?(c.lockOff?"locked at start + "+fmt(c.lockOff):"locked at start"):"trailing up"):"trailing");
     var balNote=(state.balance&&state.balance[k])?"tap to edit · your entry":(B.paid?"auto · P&L − "+fmt(B.paid)+" paid out":"tap to edit · auto from P&L");
     host.innerHTML=
       '<div class="bh"><span class="bttl">Buffer to floor</span><span class="bbig '+cls+'">'+fmt(buffer)+'</span></div>'+
@@ -3479,6 +3558,19 @@
     var when=X.iso?((X.iso===isoDate()?"Today · ":"Next session · ")+weekdayLbl(X.iso)):"";
     var head='<div class="bh"><span class="bttl">Today\'s plan</span><span class="tpwhen">'+when+(X.sz.factor<1?' · <b class="a">half size</b>':'')+'</span></div>';
     if(p.breached){host.className="bufcard todaycard";host.innerHTML=head+'<div class="bmsg bad">✕ The balance is at or under the floor — this account is done. Start the next one on this plan, not a bigger size.</div>';return;}
+    if(pi.xfa){
+      var XT=payoutState(),need=xfaNeed(XT),lft=Math.max(0,need-XT.cycle),best0=XT.best>0?XT.best:0;
+      var capDay=XT.cons>0?CTRules.tomorrowCap(Math.max(0,XT.cycle),best0,XT.cons/100):Infinity;
+      function xcell(k,v,sub,cls){return '<div class="bcell"><div class="k">'+k+'</div><div class="v'+(cls?" "+cls:"")+'">'+v+'</div><div class="tpsub">'+sub+'</div></div>';}
+      var xcells=xcell("Next payout",XT.ready?"ready":fmt(lft)+" more",XT.ready?"up to "+fmt(XT.avail):"profit since "+(XT.last?"last payout":"funded"),XT.ready?"g":"")+
+        xcell("Max loss today","-"+fmt(p.lossLimit),{stop:"your daily stop",dll:"the firm's daily limit",buffer:"half your buffer"}[p.limitBy],"r")+
+        xcell("Risk a trade",fmt(p.riskPerTrade),X.stopPts>0?sizeTxt(X)+" at a "+X.stopPts+"-pt stop":"set your stop in Armory → Position size")+
+        xcell("Walk away","after "+pl(p.losses,"loser"),p.trades?"or "+pl(p.trades,"trade"):"")+
+        xcell("Biggest day",capDay<Infinity?fmt(capDay):"no cap",capDay<Infinity?"keeps the "+XT.cons+"% payout rule clean":"no consistency rule");
+      host.className="bufcard todaycard";
+      host.innerHTML=head+'<div class="tpgrid">'+xcells+'</div><div class="bmsg ok">Express Funded: no target and no pass date — protect the balance and build the next payout. '+(XT.ready?"A payout is ready now.":"Keep any single day under "+(capDay<Infinity?fmt(capDay):"your stop")+".")+'</div>';
+      return;
+    }
     if(pi.hit){host.className="bufcard todaycard";host.innerHTML=head+'<div class="bmsg ok">◎ Target and minimum days are in — this one has passed. Convert it to Funded instead of trading it.</div>';return;}
     var banked=pi.left<=0;
     var by={stop:"your daily stop",dll:"the firm's daily limit",buffer:"half your buffer"}[p.limitBy];
@@ -3812,6 +3904,11 @@
   }
   // ---- funded / payout stage ----
   function stageOf(){return stageOfId(state.activeId);}
+  // Topstep Express Funded (XFA): a funded Topstep Combine. Topstep shows it from a $0 balance (P&L minus payouts),
+  // with no profit target or pass date — the only goal is the next payout. Labs cash Challenges aren't XFAs.
+  function isXfa(id){id=id||state.activeId;var a=acctById(id);return !!a&&a.firm==="topstep"&&a.plan!=="challenge"&&stageOfId(id)==="funded";}
+  // the profit since the last payout the next payout needs: the minimum, raised so the best day fits the consistency cap
+  function xfaNeed(X){var n=X.thresh||0;if(X.cons>0&&X.best>0)n=Math.max(n,X.best/(X.cons/100));return Math.ceil(n*100)/100;}
   // an account's stage; a plan that starts funded (instant funding, e.g. Tradeify FX Direct) has no eval stage
   function stageOfId(id){
     var st=state.stage&&state.stage[id];if(st)return st;
@@ -4075,7 +4172,7 @@
     var after="";
     if(ready){var left=(B.bal-av)-B.floorAfterPayout;
       after='<br><span style="font-size:12px">'+(X.buffer?fmt(X.buffer)+' stays in the account as the payout buffer'+(X.po.cap&&av===X.po.cap?' and '+fmt(X.po.cap)+' is the most per request':'')+'. ':(X.po.cap&&av===X.po.cap?fmt(X.po.cap)+' is the most per request. ':''))+'Taking all of it: balance '+fmt(B.bal)+' → <b>'+fmt(B.bal-av)+'</b>, room above the floor '+fmt(B.buffer)+' → <b class="'+(left<=0?"r":(left<500?"a":"g"))+'">'+fmt(left)+'</b>'+(B.zeroes&&!B.zeroed?" (the floor moves up to "+fmt(B.floorAfterPayout)+" — Max Loss goes to $0)":"")+(left<=0?" — that's at or under the floor, take less":"")+'.</span>';}
-    var staticNote=!B.zeroes?"":'<div class="ponet" style="margin-top:10px">Static account: '+(B.zeroed?'the Max Loss Limit is <b>$0</b> since your first payout, so the floor is your starting balance ('+fmt(c.size)+'). The '+fmt(Math.max(0,B.buffer))+' left in the account is your whole buffer — every dollar you withdraw comes out of it.':'right now your buffer is '+fmt(B.buffer)+' (profit + the '+fmt(c.maxloss)+' Max Loss Limit). Your <b>first payout</b> drops the Max Loss Limit to $0 and the floor to '+fmt(c.size)+' — after that, only the profit you leave in is buffer.')+'</div>';
+    var staticNote=!B.zeroes?"":'<div class="ponet" style="margin-top:10px">'+(B.xfa?'Express Funded: ':'Static account: ')+(B.zeroed?'the Max Loss Limit is <b>$0</b> since your first payout, so the floor is '+(B.xfa?'$0':'your starting balance ('+fmt(c.size)+')')+'. The '+fmt(Math.max(0,B.buffer))+' left in the account is your whole buffer — every dollar you withdraw comes out of it.':'right now your buffer is '+fmt(B.buffer)+' (profit + the '+fmt(c.maxloss)+' Max Loss Limit). Your <b>first payout</b> drops the Max Loss Limit to $0 and the floor to '+fmt(B.floorAfterPayout)+' — after that, only the profit you leave in is buffer.')+'</div>';
     var share=payoutShare(state.activeId),GL=goLiveInfo(),glTxt="";
     if(GL){var glp=Math.min(100,GL.sum/GL.po.goLive*100);
       glTxt='<div class="ponet" style="margin-top:10px">Toward live: <b class="g">'+fmt(GL.sum)+'</b> of '+fmt(GL.po.goLive)+' — payouts plus current profit over '+(GL.n===1?'this account':'your '+GL.n+' '+esc(((c.title.split(" — ")[1]||"").split(" ")[0])||"plan")+' accounts')+(GL.fund?' · live fund '+fmtc(Math.round(GL.fund*100)/100):'')+'. At '+fmt(GL.po.goLive)+' it pays out in full and you '+GL.po.goLiveTxt+'.</div>'+
@@ -5290,7 +5387,17 @@
     document.getElementById("pMin").textContent=c.minShort;
     var floor=c.size-ML;
     var Bf=bufferInfo();
-    document.getElementById("pFloor").textContent=Bf.zeroed?(fmt(c.size)+" (Max Loss $0 after payout)"):(c.dd.toLowerCase().indexOf("static")>=0)?(fmt(floor)+" (fixed)"+(Bf.zeroes?" → "+fmt(c.size)+" after 1st payout":"")):(c.locks?(fmt(floor)+" → locks "+fmt(c.size+(c.lockOff||0))):(fmt(floor)+" → trails"));
+    var xT=document.getElementById("kTarget"),xL=xT.previousElementSibling;
+    if(Bf.xfa){
+      var XX=payoutState(),xn=xfaNeed(XX);
+      xL.textContent="Next payout at";xT.textContent=fmt(xn);
+      xT.nextElementSibling.textContent=XX.cons>0?"profit since "+(XX.last?"last payout":"funded")+" · "+XX.cons+"% consistency":"profit since "+(XX.last?"last payout":"funded");
+      document.getElementById("kMaxloss").textContent=Bf.zeroed?"$0":"-"+fmt(ML);
+      document.getElementById("kMaxsub").textContent=Bf.zeroed?"Express Funded — $0 since your first payout":(Bf.zeroes?"Express Funded — goes to $0 at your first payout":"Express Funded — stays after payouts");
+      document.getElementById("kAvg").textContent="—";document.getElementById("kAvgSub").textContent="no day plan while funded";
+      document.getElementById("pFloor").textContent=Bf.zeroed?"$0 (Max Loss $0 after payout)":(fmt(Bf.floor)+(Bf.isStatic?" (fixed)":" → trails up to $0")+(Bf.zeroes?" → $0 after 1st payout":" · stays after payouts"));
+    }else{xL.textContent="Target profit";
+    document.getElementById("pFloor").textContent=Bf.zeroed?(fmt(c.size)+" (Max Loss $0 after payout)"):(c.dd.toLowerCase().indexOf("static")>=0)?(fmt(floor)+" (fixed)"+(Bf.zeroes?" → "+fmt(c.size)+" after 1st payout":"")):(c.locks?(fmt(floor)+" → locks "+fmt(c.size+(c.lockOff||0))):(fmt(floor)+" → trails"));}
     document.getElementById("coDD").innerHTML="<b>Drawdown ("+c.dd+"):</b> "+c.ddDesc;
     if(c.consPct>0){var cn=consNote(c,countedStats(c).total,c.bestDay);document.getElementById("coCons").innerHTML="<b>"+c.consPct+"% consistency:</b> your best day can be at most "+c.consPct+"% of total profit. Go over and the account doesn't fail — the Profit Target rises to best day ÷ "+(c.consPct/100)+". "+cn.raised+cn.keep+" The fix for a big day is always more green days, never trimming.";}
     else{document.getElementById("coCons").innerHTML="<b>No consistency rule:</b> one big day is fine on this plan. The only thing that ends the eval is touching the Max Loss Limit — protect the floor and keep losers contained.";}
@@ -7899,7 +8006,7 @@
 </script>
 <script>
 // Keep in step with CACHE in service-worker.js, so the version on screen says which build is running.
-var APP_BUILD="v110";
+var APP_BUILD="v111";
 document.querySelectorAll(".appbuild").forEach(function(el){el.textContent=APP_BUILD;});
 document.getElementById("btnUpdate").addEventListener("click",function(){
   var b=this;b.disabled=true;b.textContent="Checking…";
