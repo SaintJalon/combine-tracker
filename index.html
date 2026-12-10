@@ -2214,7 +2214,7 @@
     // effective target = max(base, best day / consistency %). Evaluations only; funded payouts have their own rule.
     if(stageOf()==="funded"&&!isXfa()){var gg=goalOf();if(gg){var gb=(!fundedPayouts().length&&c.po&&c.po.buffer)||0,pc0=state.payout&&state.payout[state.activeId],
       fmin=(pc0&&pc0.mine&&pc0.thresh!=null)?pc0.thresh:(c.po&&c.po.thresh!=null?c.po.thresh:0);c.target=Math.max(fmin,+gg.amt+gb);c.goal=gg;}}
-    if(isXfa()){var xm=0,xl=curLog();for(var xq in xl)if(xl.hasOwnProperty(xq)&&+xq>xm)xm=+xq;c.days=Math.min(MAX_DAYS,Math.max(5,xm+1));c.xfa=true;
+    if(isXfa()){var xm=0,xl=curLog();for(var xq in xl)if(xl.hasOwnProperty(xq)&&+xq>xm)xm=+xq;c.days=Math.min(MAX_DAYS,c.daysManual?Math.max(state.days[k],xm):Math.max(5,xm+1));c.xfa=true; // v115: your own day count wins, but never hides a logged day
       // v113: the consistency that matters on an XFA is the payout one (40%), not the Combine's 55%
       var xp=state.payout&&state.payout[state.activeId],xc=(xp&&xp.cons!=null)?+xp.cons:(c.po&&c.po.cons!=null?c.po.cons:0);c.consPct=xc;c.cons=xc>0?xc+"%":"None";c.consRaises=false;}
     c.baseTarget=c.target;c.bestDay=0;
@@ -8093,7 +8093,7 @@
 </script>
 <script>
 // Keep in step with CACHE in service-worker.js, so the version on screen says which build is running.
-var APP_BUILD="v114";
+var APP_BUILD="v115";
 document.querySelectorAll(".appbuild").forEach(function(el){el.textContent=APP_BUILD;});
 document.getElementById("btnUpdate").addEventListener("click",function(){
   var b=this;b.disabled=true;b.textContent="Checking…";
