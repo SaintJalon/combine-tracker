@@ -2056,13 +2056,13 @@
     function base(i,o){return Object.assign({contracts:CT[i],contractsShort:CS[i],dd:"EOD trailing",locks:false},o);}
     K.forEach(function(k,i){var z=SZ[i];
       P.elitedaily.sizes[k]=S("Top One Futures","Elite Daily V2",z,base(i,{target:z*0.06,maxloss:[1000,2000,3000,4500][i],ddDesc:DD_T1_DAILY,cons:"40%",consPct:40,dll:fmt([500,1000,1250,1750][i])+" · mandatory",mindays:"no minimum",minShort:"—",oneTime:true,
-        po:{thresh:[1500,2500,3500,4500][i]+500,buffer:[1500,2500,3500,4500][i],cap:[750,1000,1500,2250][i],cons:0,minDays:1,split:0.9,everyTxt:"daily"}}));
+        po:{thresh:[1500,2500,3500,4500][i]+500,buffer:[1500,2500,3500,4500][i],cap:[750,1000,1500,2250][i],cons:0,minDays:1,everyTxt:"daily"}}));
       P.eliteaccess.sizes[k]=S("Top One Futures","Elite Access",z,base(i,{target:z*0.06,maxloss:[1000,2000,3000,4000][i],ddDesc:DD_T1_ACCESS,mindays:"no minimum",minShort:"—",oneTime:true,
-        po:{thresh:[2000,2500,3500,5000][i],buffer:[1500,2000,3000,4500][i],cap:[1000,1500,2000,2500][i],cons:40,minDays:5,split:0.9,everyTxt:"on demand"}}));
+        po:{thresh:[2000,2500,3500,5000][i],buffer:[1500,2000,3000,4500][i],cap:[1000,1500,2000,2500][i],cons:40,minDays:5,everyTxt:"on demand"}}));
       P.ignite.sizes[k]=S("Top One Futures","Ignite",z,base(i,{target:z*0.05,maxloss:[1000,2000,4000,6000][i],ddDesc:DD_T1_IGNITE,cons:"15%",consPct:15,dll:fmt([500,1000,2000,3000][i])+" · mandatory",mindays:"no minimum",minShort:"—",oneTime:true,startsFunded:true,
-        po:{thresh:z*0.05,cap:[500,1000,1500,2000][i],cons:15,minDays:0,split:0.9}}));
+        po:{thresh:z*0.05,cap:[500,1000,1500,2000][i],cons:15,minDays:0}}));
       P.instant.sizes[k]=S("Top One Futures","Instant Sim Funded",z,base(i,{target:z*0.06,maxloss:[1000,2000,4000,5250][i],ddDesc:DD_T1_INSTANT,cons:"20%",consPct:20,dll:fmt([625,1250,2500,3000][i])+" · mandatory",mindays:"no minimum",minShort:"—",oneTime:true,startsFunded:true,
-        po:{thresh:z*0.06,threshNext:z*0.05,cap:[1000,2000,2500,3000][i],cons:20,minDays:0,split:0.9}}));
+        po:{thresh:z*0.06,threshNext:z*0.05,cap:[1000,2000,2500,3000][i],cons:20,minDays:0}}));
     });
   })();
   // ---- List prices (Dec 9 2026). One row per plan: per = "mo" (monthly) or "once"; p = price per size in the plan's
@@ -2131,8 +2131,8 @@
   (function(){
     var CAP={combine:{"50k":3000,"100k":4000,"150k":6000},static:{"25k":4000,"50k":8000,"100k":10000,"150k":12000}};
     ["combine","static"].forEach(function(pk){var pl=FIRMS.topstep.plans[pk];
-      pl.order.forEach(function(k){var z=pl.sizes[k];if(!z.po)z.po={thresh:125,cons:40,minDays:3,split:0.9,cap:CAP[pk][k]||0,everyTxt:"after 3+ days with your best day ≤ 40% of the profit"};});});
-    var fz=FIRMS.topstep.plans.freedom.sizes["250k"];if(!fz.po)fz.po={thresh:125,cons:0,minDays:5,split:0.9,cap:25000,everyTxt:"after 5 winning days"};
+      pl.order.forEach(function(k){var z=pl.sizes[k];if(!z.po)z.po={thresh:125,cons:40,minDays:3,cap:CAP[pk][k]||0,everyTxt:"after 3+ days with your best day ≤ 40% of the profit"};});});
+    var fz=FIRMS.topstep.plans.freedom.sizes["250k"];if(!fz.po)fz.po={thresh:125,cons:0,minDays:5,cap:25000,everyTxt:"after 5 winning days"};
   })();
   // Topstep Best Trading Combine (Labs #014): same rules at every size, only the numbers change
   (function(){
@@ -2141,7 +2141,7 @@
     P.order.forEach(function(k){var t=T[k];
       P.sizes[k]=S("TopStep","Best Trading Combine",Z[k],{target:t[0],maxloss:t[1],maxlossLabel:"Max Loss Limit",dd:"Static (fixed floor)",ddDesc:TS_BEST,
         contracts:t[2]+" minis / "+(t[2]*10)+" micros",contractsShort:t[2]+"-mini",mindays:"no minimum",minShort:"—",locks:false,oneTime:true,xfaKeepMLL:true,
-        po:{thresh:125,cons:0,minDays:0,split:0.8,everyTxt:"any time you have $125+"}});});
+        po:{thresh:125,cons:0,minDays:0,everyTxt:"any time you have $125+"}});});
   })();
   function firm(){return FIRMS[state.firm]||FIRMS.topstep;}
   function ensurePlan(){var f=firm();if(!f.plans[state.plan])state.plan=f.planOrder[0];}
@@ -2214,7 +2214,9 @@
     // effective target = max(base, best day / consistency %). Evaluations only; funded payouts have their own rule.
     if(stageOf()==="funded"&&!isXfa()){var gg=goalOf();if(gg){var gb=(!fundedPayouts().length&&c.po&&c.po.buffer)||0,pc0=state.payout&&state.payout[state.activeId],
       fmin=(pc0&&pc0.mine&&pc0.thresh!=null)?pc0.thresh:(c.po&&c.po.thresh!=null?c.po.thresh:0);c.target=Math.max(fmin,+gg.amt+gb);c.goal=gg;}}
-    if(isXfa()){var xm=0,xl=curLog();for(var xq in xl)if(xl.hasOwnProperty(xq)&&+xq>xm)xm=+xq;c.days=Math.min(MAX_DAYS,Math.max(5,xm+1));c.xfa=true;}
+    if(isXfa()){var xm=0,xl=curLog();for(var xq in xl)if(xl.hasOwnProperty(xq)&&+xq>xm)xm=+xq;c.days=Math.min(MAX_DAYS,Math.max(5,xm+1));c.xfa=true;
+      // v113: the consistency that matters on an XFA is the payout one (40%), not the Combine's 55%
+      var xp=state.payout&&state.payout[state.activeId],xc=(xp&&xp.cons!=null)?+xp.cons:(c.po&&c.po.cons!=null?c.po.cons:0);c.consPct=xc;c.cons=xc>0?xc+"%":"None";c.consRaises=false;}
     c.baseTarget=c.target;c.bestDay=0;
     if(c.consPct>0&&stageOf()!=="funded"){var cs=countedStats(c);c.bestDay=cs.best>0?cs.best:0;c.target=CTRules.effectiveTarget(c.baseTarget,c.bestDay,c.consPct/100);}
     c.targetRaised=c.target>c.baseTarget;
@@ -2487,7 +2489,7 @@
       cur.setDate(cur.getDate()+2); // skip Sat/Sun to next Monday
     }
     document.getElementById("calGrid").innerHTML=html;
-    var T=c.target,statusTxt=(monthTotal>=T)?"◎ month covers the target":(openCount+" weekday"+(openCount===1?"":"s")+" open to log");
+    var T=c.target,fundedCal=stageOf()==="funded",statusTxt=(!fundedCal&&monthTotal>=T)?"◎ month covers the target":(openCount+" weekday"+(openCount===1?"":"s")+" open to log");
     // logged days dated on a weekend / market holiday can't show on this weekday grid — name them
     var offDays=[];for(var od=1;od<=c.days;od++){if((od in log)&&j[od]&&j[od].date){var odt=new Date(j[od].date+"T00:00:00"),ow=odt.getDay();if(ow===0||ow===6||holidayOn(j[od].date))offDays.push("Day "+od+" ("+weekdayLbl(j[od].date)+")");}}
     if(offDays.length)statusTxt+=' · <span class="a">'+offDays.join(", ")+' '+(offDays.length===1?"is":"are")+' dated on a non-trading day — open '+(offDays.length===1?"it":"them")+' and fix the date</span>';
@@ -2503,7 +2505,7 @@
         (rbDue?(fpIso<rbDue?', before the rebill on '+weekdayLbl(rbDue):' <span class="r">— still after the rebill on '+weekdayLbl(rbDue)+'</span>'):'')+'. Tap a plan day for its numbers.</span>';
     }
     if(riskN)statusTxt+=' · <span class="a">▲ '+pl(riskN,"plan day")+' at risk</span>';
-    document.getElementById("calSum").innerHTML="<span>Month total <b>"+fmt(monthTotal)+"</b> / "+fmt(T)+"</span><span>"+statusTxt+"</span>"+path;
+    document.getElementById("calSum").innerHTML="<span>Month total <b>"+(fundedCal?fmtc(Math.round(monthTotal*100)/100):fmt(monthTotal))+"</b>"+(fundedCal?"":" / "+fmt(T))+"</span><span>"+statusTxt+"</span>"+path;
     renderCalDet();
   }
   // The numbers for one future day of the plan, opened by tapping it on the calendar.
@@ -2922,6 +2924,8 @@
     }catch(e){if(mem.s)state=Object.assign(state,mem.s);}
     if(migrateV67()){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
     if(migrateV111()){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+    // v113: an untouched copy of the stored state before the XFA payout changes (written once)
+    try{if(localStorage.getItem("ct_backup_before_v113")==null)localStorage.setItem("ct_backup_before_v113",localStorage.getItem(KEY)||JSON.stringify(state));}catch(e){}
     if(clearStaleDates()){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
     ensureAccounts();
   }
@@ -3082,8 +3086,8 @@
       hd2.textContent="Push to Target — Day "+(buildCount+1)+"–"+c.days;
     }else if(c.xfa){
       hd1.style.display="none";w1.style.display="none";hd1.textContent="";
-      var XD=payoutState(),GD=goalInfo(XD),xl2=Math.max(0,Math.round(((GD?GD.need:xfaNeed(XD))-XD.cycle)*100)/100);
-      hd2.textContent="Since "+(XD.last?"your "+weekdayLbl(XD.last)+" payout":"funded")+" · "+(GD?(GD.hit?"goal reached":fmt(xl2)+" more for your "+fmt(GD.amt)+" goal"+(GD.perDay&&!GD.late?" ("+fmt(GD.perDay)+"/day)":"")):(XD.ready?"payout ready":fmt(xl2)+" more for the next payout"));
+      var XD=payoutState(),ND=XD.next||xfaNext(XD);
+      hd2.textContent="Since "+(XD.last?"your "+weekdayLbl(XD.last)+" payout":"funded")+" · "+(XD.ready?"payout ready":ND.txt)+(XD.pending?" · "+pendingNote(XD):"");
     }else{
       hd1.style.display="none";w1.style.display="none";
       hd2.textContent="Push to Target — Day 1–"+c.days+" · "+needTxt;
@@ -3100,6 +3104,7 @@
       if(logged){
         if(c.xfa&&val>0){div.classList.add("win");check='<span class="dst win">✓ Green</span>';pc="pnl-win";}
         else if(c.xfa){div.classList.add("loss");check='<span class="dst loss">✕ Red</span>';pc="pnl-loss";}
+        if(c.xfa&&XD&&XD.pending){var jx=curJournal()[d];if(jx&&jx.date===XD.pending.date)check+=' <span class="old" title="Topstep settles the day at 5:00 PM CT">· pending</span>';}
         else if(val>=target){div.classList.add("win");check='<span class="dst win">✓ Hit</span>';pc="pnl-win";}
         else if(val>0){div.classList.add("partial");check='<span class="dst partial">~ Partial</span>';pc="pnl-amber";}
         else{div.classList.add("loss");check='<span class="dst loss">✕ Miss</span>';pc="pnl-loss";}
@@ -3257,27 +3262,27 @@
   var autoFundArmed=false;
   var PROG_OF=null,PROG_META=null;
   function xfaProgress(c){
-    var X=payoutState(),G=goalInfo(X),need=G?G.need:xfaNeed(X),cyc=X.cycle,best=X.best>-Infinity?X.best:0,left=Math.max(0,Math.round((need-cyc)*100)/100);
-    var pct=need>0?Math.max(0,Math.min(100,cyc/need*100)):100,since=X.last?"your "+weekdayLbl(X.last)+" payout":"you were funded";
+    var X=payoutState(),G=goalInfo(X),N=X.next||xfaNext(X),need=N.neg?0:N.need,cyc=X.cycle,best=X.best>-Infinity?X.best:0,left=N.amt;
+    var pct=N.neg?0:(need>0?Math.max(0,Math.min(100,cyc/need*100)):100),since=X.last?"your "+weekdayLbl(X.last)+" payout":"you were funded";
     var of=document.querySelector(".progress .top .of"),meta=document.querySelector(".progress .meta");
-    of.innerHTML='/ <span id="pTargetTxt">'+fmt(need)+'</span> '+(G&&G.need>G.firmNeed?'for your '+fmt(G.amt)+' goal':'for the next payout');
-    document.getElementById("pTotal").textContent=fmt(cyc);
-    document.getElementById("pPct").textContent=Math.round(pct)+(G?"% to goal":"% to next payout");
+    of.innerHTML=N.neg?'<span id="pTargetTxt">since '+(X.last?"last payout":"funded")+'</span>':'/ <span id="pTargetTxt">'+fmtc(need)+'</span> for the next payout';
+    document.getElementById("pTotal").textContent=fmtc(Math.round(cyc*100)/100);
+    document.getElementById("pPct").textContent=N.neg?"below $0":Math.round(pct)+"% to next payout";
     document.getElementById("pFill").style.width=pct+"%";
-    meta.innerHTML='<div><b>'+fmt(left)+'</b> more profit needed'+(G&&G.perDay&&!G.late?' · <b>'+fmt(G.perDay)+'</b>/day':'')+'</div><div>best day <b>'+fmt(best)+'</b> · '+pl(X.days,"day")+' since '+(X.last?"last payout":"funded")+' <button type="button" class="secbtn btnGoal" style="margin-left:8px">🎯 '+(G?"Goal "+fmt(G.amt):"Set goal")+'</button></div>';
+    meta.innerHTML='<div><b>'+esc(N.txt)+'</b>'+(X.pending?' · '+pendingNote(X):'')+'</div><div>best day <b>'+fmtc(best)+'</b> · '+pl(X.days,"day")+' since '+(X.last?"last payout":"funded")+' <button type="button" class="secbtn btnGoal" style="margin-left:8px">🎯 '+(G?"Goal "+fmt(G.amt):"Set goal")+'</button></div>';
     var pa=document.getElementById("pAdj");pa.hidden=true;pa.innerHTML="";
     var fc=document.getElementById("pFcast");if(fc){fc.hidden=true;fc.innerHTML="";}
     var el=document.getElementById("pConsist");el.className="consistency";el.style.display="block";
     var h="";
     if(X.days===0)h="No trading days since "+since+" yet. Profit for the next payout counts from here.";
-    else if(cyc<=0)h="Profit since "+since+": <b>"+fmt(cyc)+"</b>. The "+(X.cons>0?X.cons+"% consistency check starts once you're green":"payout count starts once you're green")+".";
+    else if(cyc<=0)h="Profit since "+since+": <b>"+fmtc(Math.round(cyc*100)/100)+"</b>. The "+(X.cons>0?X.cons+"% consistency check starts once you're green":"payout count starts once you're green")+".";
     else if(X.cons>0){
       var share=best/cyc,ok=share<=X.cons/100+1e-9;
       h=(ok?"✓ <b>Consistency OK:</b> ":"▲ <b>Consistency not met:</b> ")+"best day "+fmt(best)+" is "+Math.round(share*100)+"% of the "+fmt(cyc)+" profit since "+since+" (limit "+X.cons+"%)."+
-        (ok?"":" Reach <b>"+fmt(need)+"</b> profit since the payout — "+fmt(left)+" more — without a day bigger than "+fmt(best)+".");
+        (ok?"":" Reach <b>"+fmtc(need)+"</b> profit since the payout — "+fmtc(left)+" more — without a day bigger than "+fmtc(best)+".");
       el.classList.add(ok?"ok":"warn");
     }else h="Profit since "+since+": <b>"+fmt(cyc)+"</b>. No consistency rule on these payouts.";
-    var gates=X.gates.filter(function(g){return !/over \d+% cap/.test(g);});
+    var gates=X.gates.filter(function(g){return g!==N.txt;});
     if(!X.ready&&gates.length&&X.days>0)h+=" Still needed: "+gates.join(" · ")+".";
     if(G)h+="<br>"+goalLine(G,X);
     el.innerHTML=h;
@@ -3562,11 +3567,10 @@
     var head='<div class="bh"><span class="bttl">Today\'s plan</span><span class="tpwhen">'+when+(X.sz.factor<1?' · <b class="a">half size</b>':'')+'</span></div>';
     if(p.breached){host.className="bufcard todaycard";host.innerHTML=head+'<div class="bmsg bad">✕ The balance is at or under the floor — this account is done. Start the next one on this plan, not a bigger size.</div>';return;}
     if(pi.xfa){
-      var XT=payoutState(),GT=goalInfo(XT),need=GT?GT.need:xfaNeed(XT),lft=Math.max(0,need-XT.cycle),best0=XT.best>0?XT.best:0;
+      var XT=payoutState(),NT=XT.next||xfaNext(XT),best0=XT.best>0?XT.best:0;
       var capDay=XT.cons>0?CTRules.tomorrowCap(Math.max(0,XT.cycle),best0,XT.cons/100):Infinity;
       function xcell(k,v,sub,cls){return '<div class="bcell"><div class="k">'+k+'</div><div class="v'+(cls?" "+cls:"")+'">'+v+'</div><div class="tpsub">'+sub+'</div></div>';}
-      var xcells=(GT?xcell("Goal "+fmt(GT.amt),GT.hit?"reached":(GT.perDay&&!GT.late?"+"+fmt(GT.perDay):fmt(lft)+" more"),GT.hit?(XT.ready?"request it":"firm rules still pending"):(GT.perDay&&!GT.late?"today, to make "+weekdayLbl(GT.by):"profit since "+(XT.last?"last payout":"funded")),GT.hit?"g":""):
-        xcell("Next payout",XT.ready?"ready":fmt(lft)+" more",XT.ready?"up to "+fmt(XT.avail):"profit since "+(XT.last?"last payout":"funded"),XT.ready?"g":""))+
+      var xcells=xcell("Next payout",XT.ready?"ready":(NT.neg?fmtc(NT.amt):NT.short),XT.ready?"up to "+fmt(XT.avail):(NT.neg?(NT.amt>0?"to get back to positive":"build positive profit"):(NT.amt>0?"so the best day is ≤ "+XT.cons+"%":"other payout rules pending")),XT.ready?"g":(NT.neg?"r":""))+
         xcell("Max loss today","-"+fmt(p.lossLimit),{stop:"your daily stop",dll:"the firm's daily limit",buffer:"half your buffer"}[p.limitBy],"r")+
         xcell("Risk a trade",fmt(p.riskPerTrade),X.stopPts>0?sizeTxt(X)+" at a "+X.stopPts+"-pt stop":"set your stop in Armory → Position size")+
         xcell("Walk away","after "+pl(p.losses,"loser"),p.trades?"or "+pl(p.trades,"trade"):"")+
@@ -3913,6 +3917,20 @@
   function isXfa(id){id=id||state.activeId;var a=acctById(id);return !!a&&a.firm==="topstep"&&a.plan!=="challenge"&&stageOfId(id)==="funded";}
   // the profit since the last payout the next payout needs: the minimum, raised so the best day fits the consistency cap
   function xfaNeed(X){var n=X.thresh||0;if(X.cons>0&&X.best>0)n=Math.max(n,X.best/(X.cons/100));return Math.ceil(n*100)/100;}
+  // v113: THE next-payout number for an XFA, used on every screen. At or under $0 since the payout it's what gets you
+  // back to positive (Topstep: "Start building positive profit"); once positive, what's still needed so the best day
+  // is within the consistency cap (and the minimum is met).
+  function xfaNext(X){
+    var cyc=Math.round(X.cycle*100)/100;
+    if(cyc<=0){var a=Math.round(-cyc*100)/100;
+      return{neg:true,amt:a,txt:a>0?"Get back to positive: "+fmtc(a)+" needed":"Start building positive profit",short:a>0?fmtc(a)+" to get back to positive":"start building profit"};}
+    var need=xfaNeed(X),m=Math.max(0,Math.round((need-cyc)*100)/100),byCons=X.cons>0&&X.best>0&&X.best/(X.cons/100)>(X.thresh||0);
+    if(m<=0)return{neg:false,amt:0,need:need,txt:"Profit is in for the next payout",short:"profit is in"};
+    return{neg:false,amt:m,need:need,txt:fmtc(m)+" more "+(byCons?"so your best day is ≤ "+X.cons+"% of profit":"to reach the "+fmtc(X.thresh)+" minimum"),short:fmtc(m)+" more"};
+  }
+  // Topstep settles a trading day at 5:00 PM CT: until then today's P&L is pending — not in profit since payout or best day
+  function ctDateNow(){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch(e){return isoDate();}}
+  function pendingNote(X){return X&&X.pending?"today "+(X.pending.net>=0?"+":"−")+fmtc(Math.abs(Math.round(X.pending.net*100)/100))+" pending (settles 5:00 PM CT)":"";}
   // ---- Payout goals on funded accounts (V112): state.payGoal[id] = {amt, by?} — the payout you want (gross) and,
   // optionally, the date you want it by. It stays set payout after payout until you change or clear it.
   function goalOf(id){var g=state.payGoal&&state.payGoal[id||state.activeId];return g&&+g.amt>0?g:null;}
@@ -3996,7 +4014,8 @@
   // an account's plan payout rules (cfg().po), read without switching the open account
   function poOf(id){var a=acctById(id);return a?asAcct(a,function(){return cfg().po||{};}):{};}
   // your share of a payout: payouts are logged gross (what leaves the balance); some plans split it (Miami: 80% to you)
-  function payoutShare(id){var po=poOf(id);return po.split>0&&po.split<1?po.split:1;}
+  // v113: a logged payout is what you entered — no profit split is applied to it (paid chip, history, ROI)
+  function payoutShare(id){return 1;}
   // every payout on every account — the money you actually received (your share)
   function payoutTotals(){
     var tot=0,n=0,accts=0;
@@ -4025,19 +4044,21 @@
   function payoutState(){
     var c=cfg(),P=payoutCfg(),log=curLog(),j=curJournal(),pays=fundedPayouts();
     var last=pays.length?pays[pays.length-1].date:null,paid=pays.reduce(function(t,p){return t+p.amount;},0);
-    var profit=0,cyc=0,days=0,best=-Infinity,d,firstTrade=null;
+    var profit=0,cyc=0,days=0,best=-Infinity,d,firstTrade=null,xfa=isXfa(),pend=null;
+    var unsettled=xfa&&nowCSTMinutes()<17*60?ctDateNow():null;
     var all=Object.keys(log).map(Number).filter(function(x){return x<=c.days;}).sort(function(a,b){return a-b;});
     for(var ai=0;ai<all.length;ai++){
       d=all[ai];if(beforeStart(d))continue;
       profit+=log[d];
       var dt=j[d]&&j[d].date;if(dt&&(!firstTrade||dt<firstTrade))firstTrade=dt;
       if(last&&!(dt&&dt>last))continue; // traded on or before the last payout: that cycle is paid
+      if(unsettled&&dt===unsettled){pend={net:(pend?pend.net:0)+log[d],date:dt};continue;} // XFA: today settles at 5 PM CT
       cyc+=log[d];days++;if(log[d]>best)best=log[d];
     }
     var po=c.po||{},oldDefault=po.thresh!=null&&!P.mine&&P.thresh===Math.round(c.maxloss); // seeded with max loss before the plan had its own minimum
     var X={P:P,po:po,thresh:(P.thresh!=null&&!oldDefault)?P.thresh:(po.thresh!=null?po.thresh:Math.round(c.maxloss)),
       cons:P.cons!=null?P.cons:(po.cons!=null?po.cons:20),minDays:P.minDays!=null?P.minDays:(po.minDays!=null?po.minDays:5),
-      profit:profit,cycle:cyc,days:days,best:best,pays:pays,paid:paid,last:last,gates:[]};
+      profit:profit,cycle:cyc,days:days,best:best,pays:pays,paid:paid,last:last,gates:[],pending:pend,xfa:xfa};
     // after the first payout some plans ask for less new profit (Tradeify FX Daily: 1%), unless you set the threshold
     if(pays.length&&po.threshNext!=null&&!P.mine)X.thresh=po.threshNext;
     // what you can take: profit above a buffer that stays in the account (first payout), capped per request
@@ -4051,6 +4072,10 @@
     }
     if(days<X.minDays)X.gates.push((X.minDays-days)+" more day"+((X.minDays-days)===1?"":"s"));
     if(X.cons>0&&cyc>0&&!(best/cyc<=X.cons/100))X.gates.push("best day "+fmt(best)+" over "+X.cons+"% cap");
+    if(xfa){ // one number, not three: the profit and consistency gates become the single next-payout line
+      X.next=xfaNext(X);X.gates=X.gates.filter(function(g){return !/more profit$/.test(g)&&!/% cap$/.test(g);});
+      if(X.next.neg||X.next.amt>0)X.gates.unshift(X.next.txt);
+    }
     X.ready=!X.gates.length&&cyc>0&&X.avail>0;
     return X;
   }
@@ -4224,17 +4249,17 @@
       glTxt='<div class="ponet" style="margin-top:10px">Toward live: <b class="g">'+fmt(GL.sum)+'</b> of '+fmt(GL.po.goLive)+' — payouts plus current profit over '+(GL.n===1?'this account':'your '+GL.n+' '+esc(((c.title.split(" — ")[1]||"").split(" ")[0])||"plan")+' accounts')+(GL.fund?' · live fund '+fmtc(Math.round(GL.fund*100)/100):'')+'. At '+fmt(GL.po.goLive)+' it pays out in full and you '+GL.po.goLiveTxt+'.</div>'+
         '<div class="bufbar" style="margin:6px 0 2px"><div class="fill" style="width:'+glp+'%;background:var(--green)"></div></div>';}
     host.innerHTML='<div class="grid">'+
-      '<div class="item"><div class="k">'+(X.pays.length?"Since last payout":"Funded profit")+'</div><div class="v" style="color:'+(cyc>=0?"var(--green)":"var(--red)")+'">'+fmt(cyc)+'</div></div>'+
+      '<div class="item"><div class="k">'+(X.pays.length?"Since last payout":"Funded profit")+'</div><div class="v" style="color:'+(cyc>=0?"var(--green)":"var(--red)")+'">'+(X.xfa?fmtc(Math.round(cyc*100)/100):fmt(cyc))+'</div></div>'+
       '<div class="item"><div class="k">Paid out'+(share<1?' (gross)':'')+'</div><div class="v" style="color:var(--green)">'+fmt(X.paid)+'</div>'+(share<1&&X.paid?'<div class="k" style="margin-top:3px;text-transform:none;letter-spacing:0">you got '+fmtc(Math.round(X.paid*share*100)/100)+' ('+Math.round(share*100)+'%)</div>':'')+'</div>'+
       '<div class="item"><div class="k">Payouts</div><div class="v">'+X.pays.length+'</div></div>'+
       '<div class="item"><div class="k">'+(X.po.thresh!=null?'Min payout (gross)':'Payout threshold')+'</div><div class="v edit" id="poThresh">'+fmt(thresh)+'</div></div>'+
       '<div class="item"><div class="k">Consistency cap</div><div class="v edit" id="poCons">'+(cons>0?cons+'%':'none')+'</div></div>'+
       '<div class="item"><div class="k">Min payout days</div><div class="v edit" id="poMin">'+minDays+'</div></div>'+
       '<div class="item"><div class="k">Days '+(X.pays.length?"this cycle":"traded")+'</div><div class="v">'+days+'</div></div>'+
-      '<div class="item"><div class="k">Best day</div><div class="v">'+(best>-Infinity?fmt(best):"—")+'</div></div>'+
+      '<div class="item"><div class="k">Best day</div><div class="v">'+(best>-Infinity?(X.xfa?fmtc(best):fmt(best)):"—")+'</div></div>'+
       '<div class="item"><div class="k">Total funded P&amp;L</div><div class="v" style="color:'+(X.profit>=0?"var(--green)":"var(--red)")+'">'+fmt(X.profit)+'</div></div>'+
       '</div>'+
-      '<div class="pomsg '+(ready?"ok":"warn")+'">'+(ready?"✓ Ready — you can request a payout of up to <b>"+fmt(av)+"</b>"+(X.po.everyTxt?" (payouts "+X.po.everyTxt+")":"")+(since?" ("+since+")":"")+"."+after:"Not yet"+(since?" "+since:"")+" · "+gates.join(" · ")+".")+'</div>'+
+      '<div class="pomsg '+(ready?"ok":"warn")+'">'+(ready?"✓ Ready — you can request a payout of up to <b>"+fmt(av)+"</b>"+(X.po.everyTxt?" (payouts "+X.po.everyTxt+")":"")+(since?" ("+since+")":"")+"."+after:"Not yet"+(since?" "+since:"")+" · "+gates.join(" · ")+".")+(X.pending?" <span class=\"old\">("+pendingNote(X)+")</span>":"")+'</div>'+
       glTxt+staticNote+
       (function(){var G=goalInfo(X);return '<div class="ponet" style="margin-top:10px">'+(G?goalLine(G,X):'No payout goal set — the tracker aims at the firm\'s minimum.')+' <button type="button" class="secbtn btnGoal">🎯 '+(G?"Change goal":"Set goal")+'</button></div>';})()+
       '<button type="button" class="addtrade" id="poAdd" style="margin-top:8px">＋ Log payout</button>'+
@@ -4374,7 +4399,7 @@
   function billCharges(b){if(b.oneTime)return 1;var e=daysBetween(b.bought)-(b.ended?daysBetween(b.ended):0);return 1+Math.floor(Math.max(0,e)/(b.cycle||30));}
   // null until a rebill price is set. The first payment defaults to the rebill price — promo codes are what make them differ.
   function billSpent(b){if(b.price==null)return null;var first=b.first!=null?b.first:b.price;return Math.round((first+(billCharges(b)-1)*b.price)*100)/100;}
-  function fmtc(n){return n%1?"$"+n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):fmt(n);}
+  function fmtc(n){if(n<0)return "-"+fmtc(-n);return n%1?"$"+n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):fmt(n);}
   // Spend over every account with a rebill price; `others` = a priced account besides the active one.
   function billTotals(){
     var tot=0,cnt=0,others=false;
@@ -4812,6 +4837,7 @@
   }
   function consistencyRisk(){
     var c=cfg(),cs=countedStats(c),total=cs.total,best=cs.best,daysLogged=cs.days;
+    if(c.xfa){var XC=payoutState();total=XC.cycle;best=XC.best;daysLogged=XC.days;} // XFA: consistency counts from the last payout
     if(!daysLogged||total<=0||c.consPct===0)return{risk:false};
     var share=best/total,cap=c.consPct/100;
     return{risk:share>cap,share:share,cap:cap};
@@ -5054,6 +5080,7 @@
     if(severeRecent)tpl=coachPick(FOCUS_MSG.severeRecent,seed+"severe");
     else if(s.vTilt>=2)tpl=coachPick(FOCUS_MSG.tilt,seed+"tilt");
     else if(s.vOverCap>=2)tpl=coachPick(FOCUS_MSG.overcap,seed+"overcap");
+    else if(c.xfa){var XF=payoutState(),NF=XF.next||xfaNext(XF);return XF.ready?"A payout is ready — request it, then protect the floor.":(NF.neg?NF.txt+". Small, clean green days — no hero trade.":"Next payout: "+NF.txt+". Spread it over green days, not one big one.");}
     else if(a.consistency.risk)tpl=coachPick(FOCUS_MSG.consistency,seed+"cons");
     else if(a.early>=1)tpl=coachPick(FOCUS_MSG.earlyEntry,seed+"early");
     else if(a.tier==="bad")tpl=coachPick(FOCUS_MSG.reset,seed+"reset");
@@ -5436,9 +5463,9 @@
     var Bf=bufferInfo();
     var xT=document.getElementById("kTarget"),xL=xT.previousElementSibling;
     if(Bf.xfa){
-      var XX=payoutState(),XG=goalInfo(XX),xn=XG?XG.need:xfaNeed(XX);
-      xL.textContent=XG?"Goal payout needs":"Next payout at";xT.textContent=fmt(xn);
-      xT.nextElementSibling.textContent=XX.cons>0?"profit since "+(XX.last?"last payout":"funded")+" · "+XX.cons+"% consistency":"profit since "+(XX.last?"last payout":"funded");
+      var XX=payoutState(),XN=XX.next||xfaNext(XX);
+      xL.textContent=XN.neg?"Get back to positive":"Next payout";xT.textContent=XN.neg?fmtc(XN.amt)+" needed":(XN.amt>0?fmtc(XN.amt)+" more":"profit is in");
+      xT.nextElementSibling.textContent=XN.neg?"profit since "+(XX.last?"last payout":"funded")+" is "+fmtc(Math.round(XX.cycle*100)/100):(XX.cons>0?"so your best day is ≤ "+XX.cons+"% of profit since "+(XX.last?"last payout":"funded"):"profit since "+(XX.last?"last payout":"funded"));
       document.getElementById("kMaxloss").textContent=Bf.zeroed?"$0":"-"+fmt(ML);
       document.getElementById("kMaxsub").textContent=Bf.zeroed?"Express Funded — $0 since your first payout":(Bf.zeroes?"Express Funded — goes to $0 at your first payout":"Express Funded — stays after payouts");
       document.getElementById("kAvg").textContent="—";document.getElementById("kAvgSub").textContent="no day plan while funded";
@@ -5448,6 +5475,14 @@
     document.getElementById("coDD").innerHTML="<b>Drawdown ("+c.dd+"):</b> "+c.ddDesc;
     if(c.consPct>0){var cn=consNote(c,countedStats(c).total,c.bestDay);document.getElementById("coCons").innerHTML="<b>"+c.consPct+"% consistency:</b> your best day can be at most "+c.consPct+"% of total profit. Go over and the account doesn't fail — the Profit Target rises to best day ÷ "+(c.consPct/100)+". "+cn.raised+cn.keep+" The fix for a big day is always more green days, never trimming.";}
     else{document.getElementById("coCons").innerHTML="<b>No consistency rule:</b> one big day is fine on this plan. The only thing that ends the eval is touching the Max Loss Limit — protect the floor and keep losers contained.";}
+    if(Bf.xfa){ // v113: Express Funded has its own rules — none of the Combine's target, 55% or Combine floor
+      var XR=payoutState();
+      document.getElementById("coDD").innerHTML="<b>Express Funded balance:</b> starts at <b>$0</b> — your P&amp;L minus payouts. "+
+        (c.dllAmt>0?"<b>"+fmt(c.dllAmt)+" daily loss limit</b>. ":"")+
+        "<b>Max Loss Limit:</b> "+(Bf.zeroed?"<b>$0</b> since your first payout — the balance can't go below $0.":(Bf.zeroes?"−"+fmt(c.maxloss)+" until your first payout, then <b>$0</b>.":"−"+fmt(c.maxloss)+", and it stays after payouts."));
+      document.getElementById("coCons").innerHTML=XR.cons>0?"<b>"+XR.cons+"% consistency for payouts:</b> your best day since the last payout can be at most "+XR.cons+"% of the profit since that payout. It doesn't fail the account — it decides when you can request a payout. No profit target."+(XR.pending?" Today's P&amp;L counts once it settles at 5:00 PM CT.":""):
+        "<b>No consistency rule on payouts:</b> no profit target — build profit since the last payout and request it.";
+    }
   }
 
   // One account's badges: leader / follows, and the rebill countdown.
@@ -5825,7 +5860,8 @@
       var inp=el.querySelector("input");inp.focus();inp.select();
       function commit(){
         var v=parseFloat(inp.value);
-        if(!isNaN(v)){if(!state.consPct)state.consPct={};state.consPct[modeKey()]=Math.max(0,Math.min(100,Math.round(v)));}
+        if(!isNaN(v)&&isXfa()){var PC=payoutCfg();PC.cons=Math.max(0,Math.min(100,Math.round(v)));PC.mine=1;} // XFA: the payout consistency rule
+        else if(!isNaN(v)){if(!state.consPct)state.consPct={};state.consPct[modeKey()]=Math.max(0,Math.min(100,Math.round(v)));}
         save().then(renderAll);
       }
       inp.addEventListener("blur",commit);
@@ -8053,7 +8089,7 @@
 </script>
 <script>
 // Keep in step with CACHE in service-worker.js, so the version on screen says which build is running.
-var APP_BUILD="v112";
+var APP_BUILD="v113";
 document.querySelectorAll(".appbuild").forEach(function(el){el.textContent=APP_BUILD;});
 document.getElementById("btnUpdate").addEventListener("click",function(){
   var b=this;b.disabled=true;b.textContent="Checking…";
