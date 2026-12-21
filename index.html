@@ -1797,6 +1797,7 @@
   var DD_LUCID_MAXX="<b>Invite-only</b> (Lucid's risk team offers it; no public purchase). <b>End-of-day</b> trailing like the other Lucid evals, a <b>40% consistency</b> rule in the eval only, minimum <b>3 trading days</b> (5 before Oct 5, 2026) and no daily loss limit. Passing leads to a Pre-live step (target = the Max Loss amount, no consistency), then live.";
   var DD_LUCID_DAILY_EOD="<b>End-of-day</b> trailing (the EOD option picked at checkout): at each session close the Max Loss Limit is recalculated from your highest closing balance, so intraday swings don't move it, and it stops rising at a set point. If you bought the daily loss limit ON it's a soft pause, not a breach. Once funded, LucidDaily switches to <b>intraday</b> trailing.";
   var DD_LUCID_DAILY_INTRA="<b>Intraday</b> trailing (the intraday option picked at checkout): the Max Loss Limit rises with your real-time P&L, open profits included, so giving back an unrealized gain moves you closer to it — watch your live buffer, not just closed P&L. If you bought the daily loss limit ON it's a soft pause, not a breach. Funded LucidDaily accounts stay intraday.";
+  var DD_GAUNTLET="<b>Growth Gauntlet</b> (Tradeify's new Growth, Dec 2026): <b>end-of-day</b> trailing drawdown — the floor rises with each end-of-day balance high and applies in real time. The evaluation doesn't lock; once sim funded the floor locks $100 above your start. The daily loss limit is a soft pause, not a failure. Hit the target to pass — no consistency rule and no minimum days, and you can activate the same day. <b>No resets</b>: a failed evaluation means buying a new one. Sim funded: <b>40% consistency</b> (best day since the last payout ≤ 40% of that profit), no minimum trading days per payout, 90/10 split, a flat cap per payout of <b>$500 / $1,000 / $1,500 / $2,000 / $2,500</b> (10K–150K), and <b>at most 5 payouts</b> — the account closes when payout 5 is approved. No path to a live account. One-time fee <b>$32 / $62 / $95 / $170 / $269</b>, no activation fee.";
   var DD_TRADEIFY="<b>End-of-day</b> trailing: the floor rises with each end-of-day balance high and applies in real time — touch it intraday and the account fails. Growth evaluations <b>don't lock</b>; the lock ($100 above start) only kicks in once you're sim funded. The daily loss limit is a soft pause, not a failure.";
   var DD_APEX_EOD="<b>End-of-day</b> trailing: the threshold is recalculated once a day at 4:59 PM ET from your highest closing balance and never moves down; intraday swings don't move it, but touching it intraday still fails the account. It keeps trailing for the whole evaluation (it would only stop at your profit-target balance, which is where you pass). The daily loss limit is a soft stop: hitting it liquidates and pauses you for the day, it doesn't fail the eval. No consistency rule and no minimum days in the evaluation.";
   var DD_APEX_INTRA="<b>Intraday</b> trailing: the threshold follows your highest balance in real time, open profit included, and never moves down — give back an unrealized gain and the floor has already moved up, so watch your live buffer. It trails for the whole evaluation. No daily loss limit, no consistency rule and no minimum days in the evaluation.";
@@ -1820,7 +1821,7 @@
     return S("Tradeify FX",plan,size,Object.assign({contracts:"Lots · 1:100 leverage",contractsShort:"lot-sized",minShort:"—",mindays:"no minimum",oneTime:true,
       },o(pct)));
   }
-  var DD_TRADEIFY_MIAMI="<b>Static</b> drawdown (Tradeify Miami Plan 2.0, limited edition — on sale until Dec 10): the floor sits at your start minus the drawdown and <b>never moves</b>, not even after sim payouts. <b>Micros only</b> — up to 10 / 20 / 30. Hit the target once to pass: no minimum days, no consistency rule. The daily loss limit is optional ($300 / $600 / $900, soft): hitting it flattens you and pauses trading until the next session — only the drawdown ends the account. Tap Daily loss limit above if you bought it. Sim funded: request payouts daily from $200 / $400 / $600 gross, no consistency, no minimum days; each payout splits <b>80/20</b> — 80% to you, 10% to your live fund, 10% to Tradeify. When your Miami payouts plus current profit reach <b>$12,000</b>, it's paid out in full and you go live with a $1,500 static balance ($1,200 live fund + $300 from Tradeify; up to 20 micros, $250 minimum daily payouts, 90/10). One-time evaluation fee, 30% off with code NOV: <b>$79 / $153 / $263</b> with the soft DLL, <b>$133 / $257 / $439</b> with no DLL (list $141 / $264 / $444 and $213 / $399 / $667). Up to 10 evaluations and 3 sim funded accounts.";
+  var DD_TRADEIFY_MIAMI="<b>Static</b> drawdown (Tradeify Miami Plan 2.0 — a permanent Tradeify plan since Dec 10, 2026): the floor sits at your start minus the drawdown and <b>never moves</b>, not even after sim payouts. <b>Micros only</b> — up to 10 / 20 / 30. Hit the target once to pass: no minimum days, no consistency rule. The daily loss limit is optional ($300 / $600 / $900, soft): hitting it flattens you and pauses trading until the next session — only the drawdown ends the account. Tap Daily loss limit above if you bought it. Sim funded: request payouts daily from $200 / $400 / $600 gross, no consistency, no minimum days; each payout splits <b>80/20</b> — 80% to you, 10% to your live fund, 10% to Tradeify. When your Miami payouts plus current profit reach <b>$12,000</b>, it's paid out in full and you go live with a $1,500 static balance ($1,200 live fund + $300 from Tradeify; up to 20 micros, $250 minimum daily payouts, 90/10). One-time evaluation fee: <b>$113 / $219 / $376</b> with the soft DLL, <b>$191 / $368 / $628</b> with no DLL — 30% off with code DEC through Dec 31: <b>$79 / $153 / $263</b> and <b>$134 / $258 / $440</b>. Up to 10 evaluations and 3 sim funded accounts.";
   var DD_SELECT="<b>End-of-day</b> trailing: the floor rises with your end-of-day balance and applies in real time, then locks for good at <b>$100 above your starting balance</b> once your closing balance clears the drawdown by $100. No daily loss limit, but a <b>40% consistency rule</b> means no single day can be more than 40% of total profit — plan on at least 3 trading days. Tradeify also sells a <b>50% consistency</b> add-on — if you bought it, tap Consistency above and set 50.";
   var DD_LIGHTNING="<b>No evaluation</b> — Lightning starts funded, so the target here is the <b>first payout's profit goal</b> (later payouts: $1,000 / $2,000 / $3,500 / $4,500; the goal resets after each payout). Consistency ladders <b>20% → 25% → 30%</b> by payout number — tap Consistency to raise it after each payout. <b>End-of-day</b> trailing that applies in real time, locking $100 above your starting balance. The 50K–150K daily loss limit is a soft pause. No minimum days.";
 
@@ -1968,13 +1969,25 @@
         "150k":S("Lucid","Maxx",150000,{target:9000,maxloss:4500,dd:"EOD trailing",ddDesc:DD_LUCID_MAXX,cons:"40%",consPct:40,contracts:"10 minis / 100 micros",contractsShort:"10-mini",mindays:"min 3 to pass",minShort:"3"})
       }}
     }},
-    tradeify:{name:"Tradeify",planOrder:["growth","select","lightning","miami"],plans:{
+    tradeify:{name:"Tradeify",planOrder:["gauntlet","growth","select","lightning","miami"],plans:{
+      // v126: Growth Gauntlet — replaces Growth for new purchases (help.tradeify.co Growth Gauntlet FAQ); evaluation sizes,
+      // targets, drawdowns, daily limits and contracts as Growth's, plus a 10K
+      gauntlet:{name:"Growth Gauntlet",order:["10k","25k","50k","100k","150k"],sizes:(function(){var o={},R=[
+        ["10k",10000,1000,600,"$300 soft","0 minis / 5 micros","5-micro",500,0,250],
+        ["25k",25000,1500,1000,"$600 soft","1 mini / 10 micros","1-mini",1000,1500,250],
+        ["50k",50000,3000,2000,"$1,250 soft","4 minis / 40 micros","4-mini",1500,3000,500],
+        ["100k",100000,6000,3500,"$2,500 soft","8 minis / 80 micros","8-mini",2000,4500,1000],
+        ["150k",150000,9000,5000,"$3,750 soft","12 minis / 120 micros","12-mini",2500,6500,1500]];
+        R.forEach(function(r){o[r[0]]=S("Tradeify","Growth Gauntlet",r[1],{target:r[2],maxloss:r[3],dd:"EOD trailing",ddDesc:DD_GAUNTLET,dll:r[4],contracts:r[5],contractsShort:r[6],
+          mindays:"no minimum",minShort:"1",locks:false,oneTime:true,
+          po:{thresh:r[9]+r[8],threshNext:r[9],buffer:r[8],cap:r[7],cons:40,minDays:0,split:0.9,maxPays:5,everyTxt:"any time the rules clear — 5 payouts max"}});});
+        return o;})()},
       miami:{name:"Miami 2.0",order:["10k","25k","50k"],sizes:{
         "10k":S("Tradeify","Miami 2.0",10000,{target:1000,maxloss:500,maxlossLabel:"Static Drawdown",dd:"Static (fixed floor)",ddDesc:DD_TRADEIFY_MIAMI,dll:"$300 soft · optional",contracts:"0 minis / 10 micros",contractsShort:"10-micro",mindays:"no minimum",minShort:"—",locks:false,oneTime:true,po:PO_MIAMI(200)}),
         "25k":S("Tradeify","Miami 2.0",25000,{target:2000,maxloss:1000,maxlossLabel:"Static Drawdown",dd:"Static (fixed floor)",ddDesc:DD_TRADEIFY_MIAMI,dll:"$600 soft · optional",contracts:"0 minis / 20 micros",contractsShort:"20-micro",mindays:"no minimum",minShort:"—",locks:false,oneTime:true,po:PO_MIAMI(400)}),
         "50k":S("Tradeify","Miami 2.0",50000,{target:3500,maxloss:1500,maxlossLabel:"Static Drawdown",dd:"Static (fixed floor)",ddDesc:DD_TRADEIFY_MIAMI,dll:"$900 soft · optional",contracts:"0 minis / 30 micros",contractsShort:"30-micro",mindays:"no minimum",minShort:"—",locks:false,oneTime:true,po:PO_MIAMI(600)})
       }},
-      growth:{name:"Growth",order:["25k","50k","100k","150k"],sizes:{
+      growth:{name:"Growth (classic)",order:["25k","50k","100k","150k"],sizes:{
         "25k":S("Tradeify","Growth",25000,{target:1500,maxloss:1000,dd:"EOD trailing",ddDesc:DD_TRADEIFY,dll:"$600 soft",contracts:"1 mini / 10 micros",contractsShort:"1-mini",mindays:"min 1 to pass",minShort:"1",locks:false}),
         "50k":S("Tradeify","Growth",50000,{target:3000,maxloss:2000,dd:"EOD trailing",ddDesc:DD_TRADEIFY,dll:"$1,250 soft",contracts:"4 minis / 40 micros",contractsShort:"4-mini",mindays:"min 1 to pass",minShort:"1",locks:false}),
         "100k":S("Tradeify","Growth",100000,{target:6000,maxloss:3500,dd:"EOD trailing",ddDesc:DD_TRADEIFY,dll:"$2,500 soft",contracts:"8 minis / 80 micros",contractsShort:"8-mini",mindays:"min 1 to pass",minShort:"1",locks:false}),
@@ -2104,7 +2117,8 @@
       growth:{per:"once",p:[99,145,255,369],act:0,src:"official"},
       select:{per:"once",p:[109,165,265,369],act:0,src:"official",note:"With the standard 40% consistency; other consistency options cost more."},
       lightning:{per:"once",p:[345,492,660,796],act:0,src:"official"},
-      miami:{per:"once",p:[141,264,444],act:0,src:"official",note:"With the soft DLL. No DLL: $213 / $399 / $667. Code NOV: $79 / $153 / $263 (soft DLL), $133 / $257 / $439 (no DLL)."}},
+      miami:{per:"once",p:[113,219,376],act:0,src:"approx",note:"With the soft DLL. No DLL: $191 / $368 / $628. Code DEC (30% off, through Dec 31): $79 / $153 / $263 (soft DLL), $134 / $258 / $440 (no DLL)."},
+      gauntlet:{per:"once",p:[32,62,95,170,269],act:0,src:"official",note:"No resets — a failed evaluation means buying a new one. No activation fee."}},
     tradeifyfx:{
       daily:{per:"once",p:[89,149,249,429],act:0,src:"official"},
       classic1:{per:"once",p:[55,109,249,419,749],act:0,src:"official"},
@@ -4130,6 +4144,8 @@
       if(isoDate()<X.nextWindow)X.gates.push("next payout window "+weekdayLbl(X.nextWindow));
     }
     if(days<X.minDays)X.gates.push((X.minDays-days)+" more day"+((X.minDays-days)===1?"":"s"));
+    // v126: plans with a payout limit (Growth Gauntlet: 5, then the account closes)
+    if(po.maxPays){X.maxPays=po.maxPays;X.paysLeft=Math.max(0,po.maxPays-pays.length);if(!X.paysLeft)X.gates.unshift("all "+po.maxPays+" payouts taken — this account is closed");}
     if(X.cons>0&&cyc>0&&!(best/cyc<=X.cons/100))X.gates.push("best day "+fmt(best)+" over "+X.cons+"% cap");
     if(xfa){ // one number, not three: the profit and consistency gates become the single next-payout line
       X.next=xfaNext(X);X.gates=X.gates.filter(function(g){return !/more profit$/.test(g)&&!/% cap$/.test(g);});
@@ -4310,7 +4326,7 @@
     host.innerHTML='<div class="grid">'+
       '<div class="item"><div class="k">'+(X.pays.length?"Since last payout":"Funded profit")+'</div><div class="v" style="color:'+(cyc>=0?"var(--green)":"var(--red)")+'">'+(X.xfa?fmtc(Math.round(cyc*100)/100):fmt(cyc))+'</div></div>'+
       '<div class="item"><div class="k">Paid out'+(share<1?' (gross)':'')+'</div><div class="v" style="color:var(--green)">'+fmt(X.paid)+'</div>'+(share<1&&X.paid?'<div class="k" style="margin-top:3px;text-transform:none;letter-spacing:0">you got '+fmtc(Math.round(X.paid*share*100)/100)+' ('+Math.round(share*100)+'%)</div>':'')+'</div>'+
-      '<div class="item"><div class="k">Payouts</div><div class="v">'+X.pays.length+'</div></div>'+
+      '<div class="item"><div class="k">Payouts</div><div class="v">'+X.pays.length+(X.maxPays?' <span class="old" style="font-size:12px">of '+X.maxPays+'</span>':'')+'</div></div>'+
       '<div class="item"><div class="k">'+(X.po.thresh!=null?'Min payout (gross)':'Payout threshold')+'</div><div class="v edit" id="poThresh">'+fmt(thresh)+'</div></div>'+
       '<div class="item"><div class="k">Consistency cap</div><div class="v edit" id="poCons">'+(cons>0?cons+'%':'none')+'</div></div>'+
       '<div class="item"><div class="k">Min payout days</div><div class="v edit" id="poMin">'+minDays+'</div></div>'+
@@ -8163,7 +8179,7 @@
 </script>
 <script>
 // Keep in step with CACHE in service-worker.js, so the version on screen says which build is running.
-var APP_BUILD="v125";
+var APP_BUILD="v126";
 document.querySelectorAll(".appbuild").forEach(function(el){el.textContent=APP_BUILD;});
 document.getElementById("btnUpdate").addEventListener("click",function(){
   var b=this;b.disabled=true;b.textContent="Checking…";
