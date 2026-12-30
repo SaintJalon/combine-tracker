@@ -1801,6 +1801,11 @@
   var DD_TRADEIFY="<b>End-of-day</b> trailing: the floor rises with each end-of-day balance high and applies in real time — touch it intraday and the account fails. Growth evaluations <b>don't lock</b>; the lock ($100 above start) only kicks in once you're sim funded. The daily loss limit is a soft pause, not a failure.";
   var DD_APEX_EOD="<b>End-of-day</b> trailing: the threshold is recalculated once a day at 4:59 PM ET from your highest closing balance and never moves down; intraday swings don't move it, but touching it intraday still fails the account. It keeps trailing for the whole evaluation (it would only stop at your profit-target balance, which is where you pass). The daily loss limit is a soft stop: hitting it liquidates and pauses you for the day, it doesn't fail the eval. No consistency rule and no minimum days in the evaluation.";
   var DD_APEX_INTRA="<b>Intraday</b> trailing: the threshold follows your highest balance in real time, open profit included, and never moves down — give back an unrealized gain and the floor has already moved up, so watch your live buffer. It trails for the whole evaluation. No daily loss limit, no consistency rule and no minimum days in the evaluation.";
+  var TS_CHALLENGES="<b>Topstep Challenge</b> — two rounds: hit the target, then <b>do it again</b>, and the target is paid to you 100% (no split; the Challenge then ends). Each round starts at $0 with a <b>static</b> Max Loss that never moves, no daily loss limit, no consistency target, no minimum days and 90 days to finish. The target here is one round: when round 1 is done, start round 2 fresh with Path → <b>＋ New attempt</b>. Payout Round activation is free. One-time fee, no resets or rebills.";
+  var TPT_NEW=" Max loss and target are the same on every plan; only the drawdown type and the daily loss limit differ. A <b>50% consistency rule</b> applies in the Test: your best day must stay under half your profit — break it and you don't fail, the target just rises. Minimum 3 trading days. PRO: $130 one-time activation, daily payouts, 80/20 (90/10 in PRO+). Plans changed Nov 23, 2026 — 75K and 100K are no longer sold.";
+  var DD_TPT_INTRA="<b>Intraday</b> trailing in the Test, PRO and PRO+: the drawdown follows your highest balance in real time, open profit included, and stops trailing once it reaches your starting balance. No daily loss limit."+TPT_NEW;
+  var DD_TPT_CLASSIC="<b>End-of-day</b> trailing in the Test and PRO+, <b>intraday</b> in PRO: in the Test the drawdown moves only with each day's closing high, and stops trailing once it reaches your starting balance. No daily loss limit."+TPT_NEW;
+  var DD_TPT_EOD="<b>End-of-day</b> trailing in the Test, PRO and PRO+: the drawdown moves only with each day's closing high and stops trailing once it reaches your starting balance. A <b>daily loss limit</b> applies at every stage, and PRO caps profit at $5,000 a day."+TPT_NEW;
   var DD_TPT="<b>End-of-day</b> trailing: the drawdown is recalculated at each day's close from your highest closing balance, not on open positions, and locks for good once it reaches your starting balance. No daily loss limit in the Test. A <b>50% consistency rule</b> applies: no single day can be half or more of your profit — break it and you don't fail, you just keep trading until your best day is under 50%. Minimum 3 trading days (Tests bought before Aug 17, 2026 keep 5).";
   // po: the plan's own sim-funded payout rules — minimum gross payout, consistency % (0 = none), minimum days, your
   // share of each payout (split), and a total that sends you live (goLive, counted over every account of this plan).
@@ -1863,7 +1868,15 @@
   // lockOff: the trailing floor locks at starting balance + lockOff (0 = locks at the starting balance).
   // oneTime: the firm usually sells it as a one-time purchase — the rebill tracker suggests No rebill, never sets it.
   var FIRMS={
-    topstep:{name:"TopStep",planOrder:["combine","best","static","dailyplus","freedom","limited500","challenge"],plans:{
+    topstep:{name:"TopStep",planOrder:["combine","best","static","dailyplus","freedom","limited500","challenges","challenge"],plans:{
+      // v127: Challenges are a permanent product now (help.topstep.com "Topstep Challenges"); the Labs #007–#009 drops are over
+      challenges:{name:"Challenges",order:["500","1.5k","3k","6k","9k","starter"],sizes:(function(){var o={},R=[
+        ["500",500,200,30,"1 mini / 10 micros","1-mini","$500"],["1.5k",1500,500,75,"2 minis / 20 micros","2-mini","$1.5K"],
+        ["3k",3000,1000,150,"5 minis / 50 micros","5-mini","$3K"],["6k",6000,2000,300,"10 minis / 100 micros","10-mini","$6K"],
+        ["9k",9000,3000,450,"15 minis / 150 micros","15-mini","$9K"],["starter",100,100,15,"0 minis / 1 micro","1-micro","Starter"]];
+        R.forEach(function(r){o[r[0]]=S("TopStep","Challenge",50000,{title:"TopStep — "+r[6]+" Challenge",sizeLbl:r[6].replace("$","").toUpperCase(),target:r[1],maxloss:r[2],maxlossLabel:"Static Max Loss",risk:r[3],stop:r[3]*2,
+          dd:"Static (fixed floor)",ddDesc:TS_CHALLENGES,contracts:r[4],contractsShort:r[5],mindays:"no minimum",minShort:"—",locks:false,oneTime:true});});
+        return o;})()},
       best:{name:"Best Trading Combine",order:["5k","10k","20k","25k","50k"],sizes:{}},
       dailyplus:{name:"Daily Payouts+",order:["50k-eod","50k-static"],sizes:{
         "50k-eod":S("TopStep","Daily Payouts+",50000,{title:"TopStep — Daily Payouts+ 50K · EOD (Labs #010)",sizeLbl:"50K EOD · #010",target:3000,maxloss:2000,maxlossLabel:"Trailing Max Loss",dd:"EOD trailing",ddDesc:TS_DPP_EOD,cons:"55%",consPct:55,consRaises:true,dll:"$1,000 · mandatory",contracts:"5 minis / 50 micros",contractsShort:"5-mini",mindays:"min 2 to pass",minShort:"2",oneTime:true,
@@ -1886,7 +1899,7 @@
         "25k":S("TopStep","Static",25000,{target:2000,maxloss:1000,maxlossLabel:"Max Loss Limit",dd:"Static (fixed floor)",ddDesc:TS_LABS25,cons:"55%",consPct:55,consRaises:true,dll:"$500 · mandatory",contracts:"2 minis / 20 micros",contractsShort:"2-mini",mindays:"min 2 to pass",minShort:"2",locks:false,oneTime:true,mllZeroAfterPayout:true}),
         "50k":S("TopStep","Static",50000,{target:4000,maxloss:2000,maxlossLabel:"Max Loss Limit",dd:"Static (fixed floor)",ddDesc:TS_LABS50,cons:"55%",consPct:55,consRaises:true,dll:"$1,000 · mandatory",contracts:"4 minis / 40 micros",contractsShort:"4-mini",mindays:"min 2 to pass",minShort:"2",locks:false,oneTime:true,mllZeroAfterPayout:true})
       }},
-      challenge:{name:"Labs Challenge",order:["1.5k","3k-008","3k-009"],sizes:{
+      challenge:{name:"Labs Challenge (ended)",retired:true,order:["1.5k","3k-008","3k-009"],sizes:{
         // Labs Challenges have no account size of their own: a nominal $50K balance carries the static floor
         "1.5k":S("TopStep","Labs Challenge",50000,{title:"TopStep — $1.5K Challenge (Labs #007)",sizeLbl:"1.5K · #007",target:1500,maxloss:500,maxlossLabel:"Static Max Loss",risk:75,stop:150,dd:"Static (fixed floor)",ddDesc:TS_CHALLENGE+" $99 · $1,500 reward · trade up to 2 micros.",contracts:"0 minis / 2 micros",contractsShort:"2-micro",mindays:"no minimum",minShort:"—",locks:false,oneTime:true}),
         "3k-008":S("TopStep","Labs Challenge",50000,{title:"TopStep — $3K Challenge · Return (Labs #008)",sizeLbl:"3K Return · #008",target:3000,maxloss:1000,maxlossLabel:"Static Max Loss",risk:150,stop:300,dd:"Static (fixed floor)",ddDesc:TS_CHALLENGE+" $199 · $3,000 reward · up to 5 minis / 50 micros.",contracts:"5 minis / 50 micros",contractsShort:"5-mini",mindays:"no minimum",minShort:"—",locks:false,oneTime:true}),
@@ -1923,11 +1936,11 @@
         "100k":S("MyFundedFutures","Builder",100000,{target:6000,maxloss:3000,dd:"EOD trailing",ddDesc:DD_MFFU_BUILDER,dll:"$1,750 soft",contracts:"6 minis / 60 micros",contractsShort:"6-mini",mindays:"min 1 to pass",minShort:"1",lockOff:100}),
         "150k":S("MyFundedFutures","Builder",150000,{target:9000,maxloss:4500,dd:"EOD trailing",ddDesc:DD_MFFU_BUILDER,dll:"$2,500 soft",contracts:"9 minis / 90 micros",contractsShort:"9-mini",mindays:"min 1 to pass",minShort:"1",lockOff:100})
       }},
-      flex:{name:"Flex (legacy)",order:["25k","50k"],sizes:{
+      flex:{name:"Flex (legacy)",retired:true,order:["25k","50k"],sizes:{
         "25k":S("MyFundedFutures","Flex (legacy)",25000,{target:1500,maxloss:1000,dd:"EOD trailing",ddDesc:DD_MFFU_LEGACY,contracts:"2 minis / 20 micros",contractsShort:"2-mini",mindays:"min 2 to pass",minShort:"2"}),
         "50k":S("MyFundedFutures","Flex (legacy)",50000,{target:3000,maxloss:2000,dd:"EOD trailing",ddDesc:DD_MFFU_LEGACY,contracts:"3 minis / 30 micros",contractsShort:"3-mini",mindays:"min 2 to pass",minShort:"2"})
       }},
-      core:{name:"Core (legacy)",order:["50k"],sizes:{
+      core:{name:"Core (legacy)",retired:true,order:["50k"],sizes:{
         "50k":S("MyFundedFutures","Core (legacy)",50000,{target:3000,maxloss:1500,dd:"EOD trailing",ddDesc:DD_MFFU_LEGACY,cons:"50%",consPct:50,contracts:"4 minis / 40 micros",contractsShort:"4-mini",mindays:"min 2 to pass",minShort:"2"})
       }}
     }},
@@ -1969,7 +1982,7 @@
         "150k":S("Lucid","Maxx",150000,{target:9000,maxloss:4500,dd:"EOD trailing",ddDesc:DD_LUCID_MAXX,cons:"40%",consPct:40,contracts:"10 minis / 100 micros",contractsShort:"10-mini",mindays:"min 3 to pass",minShort:"3"})
       }}
     }},
-    tradeify:{name:"Tradeify",planOrder:["gauntlet","growth","select","lightning","miami"],plans:{
+    tradeify:{name:"Tradeify",planOrder:["gauntlet","select","lightning","miami","growth"],plans:{
       // v126: Growth Gauntlet — replaces Growth for new purchases (help.tradeify.co Growth Gauntlet FAQ); evaluation sizes,
       // targets, drawdowns, daily limits and contracts as Growth's, plus a 10K
       gauntlet:{name:"Growth Gauntlet",order:["10k","25k","50k","100k","150k"],sizes:(function(){var o={},R=[
@@ -1987,7 +2000,7 @@
         "25k":S("Tradeify","Miami 2.0",25000,{target:2000,maxloss:1000,maxlossLabel:"Static Drawdown",dd:"Static (fixed floor)",ddDesc:DD_TRADEIFY_MIAMI,dll:"$600 soft · optional",contracts:"0 minis / 20 micros",contractsShort:"20-micro",mindays:"no minimum",minShort:"—",locks:false,oneTime:true,po:PO_MIAMI(400)}),
         "50k":S("Tradeify","Miami 2.0",50000,{target:3500,maxloss:1500,maxlossLabel:"Static Drawdown",dd:"Static (fixed floor)",ddDesc:DD_TRADEIFY_MIAMI,dll:"$900 soft · optional",contracts:"0 minis / 30 micros",contractsShort:"30-micro",mindays:"no minimum",minShort:"—",locks:false,oneTime:true,po:PO_MIAMI(600)})
       }},
-      growth:{name:"Growth (classic)",order:["25k","50k","100k","150k"],sizes:{
+      growth:{name:"Legacy Growth",retired:true,order:["25k","50k","100k","150k"],sizes:{
         "25k":S("Tradeify","Growth",25000,{target:1500,maxloss:1000,dd:"EOD trailing",ddDesc:DD_TRADEIFY,dll:"$600 soft",contracts:"1 mini / 10 micros",contractsShort:"1-mini",mindays:"min 1 to pass",minShort:"1",locks:false}),
         "50k":S("Tradeify","Growth",50000,{target:3000,maxloss:2000,dd:"EOD trailing",ddDesc:DD_TRADEIFY,dll:"$1,250 soft",contracts:"4 minis / 40 micros",contractsShort:"4-mini",mindays:"min 1 to pass",minShort:"1",locks:false}),
         "100k":S("Tradeify","Growth",100000,{target:6000,maxloss:3500,dd:"EOD trailing",ddDesc:DD_TRADEIFY,dll:"$2,500 soft",contracts:"8 minis / 80 micros",contractsShort:"8-mini",mindays:"min 1 to pass",minShort:"1",locks:false}),
@@ -2032,8 +2045,12 @@
         "150k":S("Apex","Intraday",150000,{target:9000,maxloss:4000,maxlossLabel:"Trailing Threshold",dd:"Intraday trailing",ddDesc:DD_APEX_INTRA,contracts:"12 minis / 120 micros",contractsShort:"12-mini",mindays:"no minimum",minShort:"—",locks:false})
       }}
     }},
-    tpt:{name:"Take Profit Trader",planOrder:["test"],plans:{
-      test:{name:"Test",order:["25k","50k","75k","100k","150k"],sizes:{
+    tpt:{name:"Take Profit Trader",planOrder:["intraday","classic","eod","test"],plans:{
+      // v127: Intraday / Classic / EOD replaced the single Test plan on Nov 23, 2026 (25K, 50K, 150K only)
+      intraday:{name:"Intraday",order:["25k","50k","150k"],sizes:{}},
+      classic:{name:"Classic",order:["25k","50k","150k"],sizes:{}},
+      eod:{name:"EOD",order:["25k","50k","150k"],sizes:{}},
+      test:{name:"Test (legacy)",retired:true,order:["25k","50k","75k","100k","150k"],sizes:{
         "25k":S("Take Profit Trader","Test",25000,{target:1500,maxloss:1500,dd:"EOD trailing",ddDesc:DD_TPT,cons:"50%",consPct:50,consRaises:true,contracts:"3 minis / 30 micros",contractsShort:"3-mini",mindays:"min 3 to pass",minShort:"3"}),
         "50k":S("Take Profit Trader","Test",50000,{target:3000,maxloss:2000,dd:"EOD trailing",ddDesc:DD_TPT,cons:"50%",consPct:50,consRaises:true,contracts:"6 minis / 60 micros",contractsShort:"6-mini",mindays:"min 3 to pass",minShort:"3"}),
         "75k":S("Take Profit Trader","Test",75000,{target:4500,maxloss:2500,dd:"EOD trailing",ddDesc:DD_TPT,cons:"50%",consPct:50,consRaises:true,contracts:"8 minis / 80 micros",contractsShort:"8-mini",mindays:"min 3 to pass",minShort:"3"}),
@@ -2085,19 +2102,26 @@
         po:{thresh:z*0.06,threshNext:z*0.05,cap:[1000,2000,2500,3000][i],cons:20,minDays:0}}));
     });
   })();
-  // ---- List prices (Dec 9 2026). One row per plan: per = "mo" (monthly) or "once"; p = price per size in the plan's
+  (function(){
+    var P=FIRMS.tpt.plans,K=["25k","50k","150k"],Z=[25000,50000,150000],T=[1500,3000,9000],M=[1000,2000,4500],C=[3,6,12],D=[500,1000,2500];
+    [["intraday","Intraday","Intraday trailing",DD_TPT_INTRA],["classic","Classic","EOD trailing",DD_TPT_CLASSIC],["eod","EOD","EOD trailing",DD_TPT_EOD]].forEach(function(q){
+      K.forEach(function(k,i){P[q[0]].sizes[k]=S("Take Profit Trader",q[1],Z[i],{target:T[i],maxloss:M[i],dd:q[2],ddDesc:q[3],cons:"50%",consPct:50,consRaises:true,
+        dll:q[0]==="eod"?fmt(D[i])+" daily":"None",contracts:C[i]+" minis / "+(C[i]*10)+" micros",contractsShort:C[i]+"-mini",mindays:"min 3 to pass",minShort:"3"});});});
+  })();
+  // ---- List prices (Dec 9 2026; Topstep Challenges and Take Profit Trader Dec 30 2026). One row per plan: per = "mo" (monthly) or "once"; p = price per size in the plan's
   // size order (null = not published / no longer sold); act = activation fee after passing (number, or per size);
   // src "official" = read on the firm's own site, "approx" = the firm's page didn't load, so recent agreeing
   // review/deal sites. Firms run discount codes most of the time — this is the undiscounted price.
   var PRICES={
     topstep:{
       combine:{per:"mo",p:[49,99,199],act:149,src:"official",note:"Standard path. No-activation-fee path: $95 / $149 / $229 a month, no $149 fee."},
-      best:{per:"once",p:[79,159,267,399,799],act:0,src:"official",note:"Labs Drop #014 — one-time, no subscription, no resets. Max 3 per size per trader."},
-      static:{per:"once",p:[75,149,199,279],act:0,src:"official",note:"Topstep Labs drops #001, #006, #012, #013."},
+      best:{per:"once",p:[79,159,267,399,799],act:0,src:"official",note:"Labs Drop #014 — one-time, no subscription, no resets. Up to 10 per size a month."},
+      static:{per:"once",p:[75,149,199,279],act:0,src:"official",note:"Started as Labs drops #001, #006, #012, #013 — now sold any time, up to 5 of each a month."},
       dailyplus:{per:"once",p:[119,149],act:0,src:"official",note:"Labs drops #010 (EOD) and #011 (Static). Max 5 per trader across both."},
       limited500:{per:"once",p:[1499],act:0,src:"official",note:"Limited release — 1 per trader per month."},
-      freedom:{per:"once",p:[499],act:0,src:"approx"},
-      challenge:{per:"once",p:[99,199,199],act:0,src:"official",note:"Challenges are one-time — no subscription, no rebills."}},
+      freedom:{per:"once",p:[499],act:0,src:"official",note:"Sold any time now, up to 5 a month."},
+      challenges:{per:"once",p:[49,99,199,399,599,10],act:0,src:"official",note:"Up to 20 of each a month, 5 in the Payout Round at once. Starter: only if you've never bought from Topstep, once, 2 free resets."},
+      challenge:{per:"once",p:[null,null,null],note:"Past Labs drop — no longer sold."}},
     mffu:{
       rapid:{per:"once",p:[145,209,356,463],act:0,src:"approx"},
       rapideod:{per:"once",p:[145,225],act:0,src:"approx"},
@@ -2114,7 +2138,7 @@
       direct:{per:"once",p:[329,515,700,836],act:0,src:"approx"},
       maxx:{per:"once",p:[null,null,null,null],note:"Invite-only — earned, not bought."}},
     tradeify:{
-      growth:{per:"once",p:[99,145,255,369],act:0,src:"official"},
+      growth:{per:"once",p:[null,null,null,null],note:"No longer sold — replaced by Growth Gauntlet. Existing accounts keep their rules."},
       select:{per:"once",p:[109,165,265,369],act:0,src:"official",note:"With the standard 40% consistency; other consistency options cost more."},
       lightning:{per:"once",p:[345,492,660,796],act:0,src:"official"},
       miami:{per:"once",p:[113,219,376],act:0,src:"approx",note:"With the soft DLL. No DLL: $191 / $368 / $628. Code DEC (30% off, through Dec 31): $79 / $153 / $263 (soft DLL), $134 / $258 / $440 (no DLL)."},
@@ -2133,7 +2157,10 @@
       eod:{per:"once",p:[490,590,1190,2190],act:"$109–$159",src:"approx",note:"Apex runs deep discounts most of the time (often up to 90% off)."},
       intraday:{per:"once",p:[167,249,790,1190],act:"$89–$149",src:"approx",note:"Apex runs deep discounts most of the time (often up to 90% off)."}},
     tpt:{
-      test:{per:"mo",p:[150,170,245,330,360],act:130,src:"approx",note:"$130 one-time PRO fee after you pass."}}
+      intraday:{per:"mo",p:[110,150,360],act:130,src:"approx",note:"$130 one-time PRO fee after you pass."},
+      classic:{per:"mo",p:[150,170,465],act:130,src:"approx",note:"$130 one-time PRO fee after you pass."},
+      eod:{per:"mo",p:[160,209,499],act:130,src:"approx",note:"$130 one-time PRO fee after you pass."},
+      test:{per:"mo",p:[null,null,null,null,null],note:"Replaced Nov 23, 2026 by Intraday, Classic and EOD. Existing Tests keep their rules."}}
   };
   // the list price of a firm's plan at a size: {amt, per, act, src, note}, or null when the firm has no row for it
   function priceOf(fk,pk,sk){
@@ -3964,7 +3991,7 @@
   function stageOf(){return stageOfId(state.activeId);}
   // Topstep Express Funded (XFA): a funded Topstep Combine. Topstep shows it from a $0 balance (P&L minus payouts),
   // with no profit target or pass date — the only goal is the next payout. Labs cash Challenges aren't XFAs.
-  function isXfa(id){id=id||state.activeId;var a=acctById(id);return !!a&&a.firm==="topstep"&&a.plan!=="challenge"&&stageOfId(id)==="funded";}
+  function isXfa(id){id=id||state.activeId;var a=acctById(id);return !!a&&a.firm==="topstep"&&a.plan!=="challenge"&&a.plan!=="challenges"&&stageOfId(id)==="funded";}
   // the profit since the last payout the next payout needs: the minimum, raised so the best day fits the consistency cap
   function xfaNeed(X){var n=X.thresh||0;if(X.cons>0&&X.best>0)n=Math.max(n,X.best/(X.cons/100));return Math.ceil(n*100)/100;}
   // v113: THE next-payout number for an XFA, used on every screen. At or under $0 since the payout it's what gets you
@@ -5493,9 +5520,11 @@
 
   function renderPlanSel(){
     var f=firm(),host=document.getElementById("planSel");
-    if(f.planOrder.length<=1){host.style.display="none";host.innerHTML="";return;}
+    // retired plans (no longer sold) stay only for the account that already uses one
+    var po=f.planOrder.filter(function(pk){return !f.plans[pk].retired||pk===state.plan;});
+    if(po.length<=1){host.style.display="none";host.innerHTML="";return;}
     host.style.display="grid";
-    host.innerHTML=f.planOrder.map(function(pk){
+    host.innerHTML=po.map(function(pk){
       var p=f.plans[pk];
       return '<button data-plan="'+pk+'"'+(pk===state.plan?' class="active"':'')+'>'+p.name+'</button>';
     }).join("");
@@ -8179,7 +8208,7 @@
 </script>
 <script>
 // Keep in step with CACHE in service-worker.js, so the version on screen says which build is running.
-var APP_BUILD="v126";
+var APP_BUILD="v127";
 document.querySelectorAll(".appbuild").forEach(function(el){el.textContent=APP_BUILD;});
 document.getElementById("btnUpdate").addEventListener("click",function(){
   var b=this;b.disabled=true;b.textContent="Checking…";
